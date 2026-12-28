@@ -1,0 +1,6 @@
+{
+ "kit": "amber",
+ "pages": [
+  { "name": "SEND", "controls": [ { "param": "Send", "widget": "switch" }, { "param": "Level", "widget": "knob" } ] }
+ ]
+}

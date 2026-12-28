@@ -1,0 +1,49 @@
+Steg 1.0.6 and Steg Send 1.0.6 - plugins for Akai MPC standalone
+by yourmind music
+========================================================================
+
+Steg: a step sequencer with 16 sample tracks. The 16 pads are the steps.
+Steg Send: a small effect that plays Steg's three sends on the MPC's returns.
+
+HOW TO INSTALL
+--------------
+
+1. Copy both folders
+
+       "yourmind music - VST - Steg"          (the instrument)
+       "yourmind music - VST - Steg Send"     (the effect for the sends)
+
+   into a folder named exactly   VST2 Plugins   at the root (top level) of a USB drive,
+   an SD card, or the MPC's internal drive. Create the "VST2 Plugins" folder if it does not
+   exist yet. The result should look like this:
+
+       <drive>/VST2 Plugins/yourmind music - VST - Steg/plugin.json
+       <drive>/VST2 Plugins/yourmind music - VST - Steg/VST/...
+
+   If older Steg folders are there, replace them. Keep the folder names exactly as they are.
+
+2. On the MPC, open   Preferences > Enhancements (Beta)   and switch on both
+   "Enable Enhancements" and "External Plugin Support". Restart the MPC.
+
+3. Put Steg on a new plugin track. It is under "External Plugins".
+
+4. IMPORTANT: open the settings of the Steg track and set   MIDI Input Port   to the pads. As long
+   as it stands on All Ports, a connected keyboard can set steps too.
+
+MANUAL.md explains everything else.
+
+TO UNINSTALL
+------------
+
+Delete the two "yourmind music - VST - Steg" folders from "VST2 Plugins". If there is a folder "Steg"
+beside "VST2 Plugins", it holds your own Q-Link layout. Delete it too if you don't need it.
+
+PLEASE READ
+-----------
+
+* Third-party plugins are NOT supported by inMusic / Akai.
+* A plugin runs inside the MPC software. A faulty plugin can make the MPC freeze or crash. Save your
+  work often, and test everything well before you rely on it for a live show.
+* Requires MPC OS 3.10.1 or later. Steg was made and tested on an MPC XL with MPC OS 3.11.
+* If the MPC crashes or the plugin never appears, remove the folders from "VST2 Plugins"
+  and restart the MPC.

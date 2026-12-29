@@ -1,12 +1,24 @@
 # Steg
 
-**The Elektron-style sequencing workflow, now on your MPC.** Steg is a full step sequencer with 16 sample tracks, parameter locks, and pattern and song mode. Your 16 pads are the steps. By yourmind music.
+**The Elektron-style sequencing workflow, now on your MPC.** Steg is a full step sequencer with 16 sample tracks, parameter locks, pattern and song mode, 150 ready-made beats and 73 grooves. Your 16 pads are the steps. By yourmind music.
 
 [![Watch the Steg tutorial on YouTube](docs/screenshots/tutorial.jpg)](https://youtu.be/hdB9zkR_fhs)
 
 **▶ [Watch the tutorial on YouTube](https://youtu.be/hdB9zkR_fhs)**
 
 ![Steg's first page: 16 drums, the bars of the pattern and the heart monitor](docs/screenshots/tracks.png)
+
+## New: beats and grooves
+
+**150 ready-made beats** in 20 styles, from pop, rock and punk to metal, jazz and cinema. Tap one and hear it at once, with your own sounds. Put it on your tracks, change it, and make it yours. Your own beats can be saved too.
+
+![The BEATS page: styles, beats and LOAD ON TRACKS](docs/screenshots/beats.png)
+
+**73 grooves** make a beat feel played: they move the hits a little and make them louder or softer. Draw velocity and timing with your finger, and set the depth for each drum. The kick can stay straight while the hi-hats swing. Your steps stay as they are.
+
+![The GROOVE page: a depth for each drum, and an editor for velocity and timing](docs/screenshots/groove.png)
+
+Everything that is new is in the [list of changes](CHANGELOG.md).
 
 ## What it does
 
@@ -15,8 +27,10 @@
 - **Up to 128 bars** in one pattern
 - **Pattern and song mode**: 32 patterns, songs of 64 parts, with names, loops, and mute, solo and swing for each part
 - **Each drum on its own**: length, speed, swing, mute, solo and mute group
+- **Beats and grooves**: 150 beats and 73 grooves to start from, and you can save your own
 - **Trig conditions, probability, ratchets and micro timing** for each step
 - **8 LFOs** with up to 32 connections, in time with the MPC
+- **All your expansions in one list**, from every drive, with their pictures
 - **Your kits and samples**: listen to a drum kit inside your running beat before you load it
 - **Record straight onto a drum**: from the MPC's inputs or from another track, with undo
 - **Stretch**: a loop of any tempo fits, for a whole drum or a single step, without changing its pitch
@@ -38,7 +52,7 @@ Steg is a free project by a music hobbyist, made for fun and not for profit. It 
 ## Install
 
 1. On the MPC, open **Preferences > Enhancements (Beta)**. Switch on **Enable Enhancements** and **External Plugin Support**.
-2. Download `Steg-and-Steg-Send-1.1.0.zip` from the [releases](../../releases) and unpack it.
+2. Download `Steg-and-Steg-Send-1.1.2.zip` from the [releases](../../releases) and unpack it.
 3. Copy both folders, `yourmind music - VST - Steg` and `yourmind music - VST - Steg Send`, into a folder named `VST2 Plugins` at the top of your MPC's drive, a USB drive or an SD card. Make `VST2 Plugins` if it is not there. Copy the whole folders, not only what is inside them.
 4. Restart the MPC and put Steg on a new plugin track. It is in the browser under **External Plugins**.
 5. **Important:** open the settings of the Steg track and set **MIDI Input Port** to the pads. As long as it stands on All Ports, a connected keyboard can set steps too, because to Steg its notes look like pads.
@@ -49,10 +63,12 @@ External plugins run inside the MPC's software. Save your project before you try
 
 ## The first beat
 
-1. Page **SOUNDS**: open the folder of an expansion, tap a kit to listen to it, then tap **LOAD**.
+1. Page **SOUNDS**: tap an expansion, tap a kit to listen to it, then tap **LOAD**.
 2. Page **TRACKS**: choose a drum in the list with the main encoder and set its steps with the pads. Press Play.
 3. Hold a lit pad and turn a Q-Link: only this step changes.
 4. Tap **CREATE PATTERN** to keep the beat, and build a song from your patterns on the page **SONG**.
+
+**In a hurry?** Load a kit, press the SONG button twice for **BEATS**, choose a beat and tap **LOAD ON TRACKS**. Then choose a groove on the page **GROOVE**.
 
 A new Steg is empty: no sounds, no steps. Everything you set is saved with the project.
 
@@ -83,11 +99,11 @@ Steg can play other tracks of the MPC, or gear, with its steps: every drum on a 
 ## The pages
 
 - **TRACKS**: the 16 drums, bars, length, speed, swing, copy and paste, mute and solo.
-- **SONG**: your patterns on the left, the song on the right. The arrows on a part repeat it.
+- **SONG**: your patterns on the left, the song on the right. The arrows on a part repeat it. Press the SONG button again for **BEATS**: ready-made drum beats, and your own.
 - **Q-LINKS**: two layers of 16 knobs. LAYOUT lets you choose what each one turns.
-- **SOUNDS**: kits and samples from your drives. Press the SOUNDS button again for **RECORD**, **M GROUPS** and **NAME**.
-- **LFO**: 8 LFOs, and the list of what they move.
-- **SETUP**: MIDI out, count-in, pad sound, pad lights and the volume.
+- **SOUNDS**: all your expansions with their pictures, and kits and samples from your drives. Press the SOUNDS button again for **RECORD**, **M GROUPS** and **NAME**.
+- **GROOVE**: choose a groove, change it, and set how much each drum gets.
+- **LFO**: 8 LFOs, and the list of what they move. Press the LFO button again for **SETUP**: MIDI out, count-in, pad sound, pad lights and the volume.
 
 | SONG | Q-LINKS |
 | --- | --- |
@@ -140,7 +156,3 @@ Three things are not part of Akai's SDK, and a firmware update could break them:
 MIT, see [LICENSE](LICENSE). The licences of the work of others in it are in [NOTICE.txt](NOTICE.txt).
 
 Steg is free, and a hobby project without any profit. It is not made, tested or supported by Akai, inMusic or Elektron. All names of companies and products belong to their owners.
-
----
-
-*P.S. Please do not peel the protective film off the display.* 😉

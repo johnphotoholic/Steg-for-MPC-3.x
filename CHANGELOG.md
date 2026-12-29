@@ -1,5 +1,32 @@
 # Changes
 
+## 1.1.2 (29 December 2026)
+
+1.1.1 was not published. Everything here is new since 1.1.0.
+
+New:
+
+- **BEATS:** 150 ready-made drum beats of 1 to 8 bars in 20 styles, on the second page of the SONG button. Listen, load, or store them as a pattern. Your own beats can be saved.
+- **GROOVE:** a page of its own with 73 grooves, an editor for velocity and timing, Amount, and a depth for each drum. The steps stay as they are.
+- **SOUNDS** begins with all expansions of all drives in one list, with their names and pictures. The pictures show after the next restart of the MPC.
+- Steg has pictures in the MPC's list of instruments and in TRACK EDIT.
+
+Changed:
+
+- **TRACKS** has a new order: COPY BAR, PASTE BAR, CLEAR BAR and CLEAR LOCKS stand in one line with the switch ALL / TRACK that they follow, in a frame of their own. STEP COPY is below.
+- **ALL / TRACK** is one switch now, and also counts for speed and swing.
+- **CLEAR BAR** also sets speed and swing back. CLEAR ALL is gone.
+- **Main encoder on TRACKS:** first press mute, second solo, third back to normal, however slowly or quickly you press.
+- **SETUP** is the second page of the LFO button, GROOVE has its place.
+- The keys on TRACKS have clearer names and bigger letters, and the foil is off the heart monitor.
+
+Fixed:
+
+- The expansions of the MPC XL's own drive are found.
+- The MPC could crash when a Steg with Stretch was removed.
+
+Projects from 1.1.0 open in 1.1.2.
+
 ## 1.1.0 (29 December 2026)
 
 New:

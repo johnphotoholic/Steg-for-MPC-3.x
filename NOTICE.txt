@@ -310,3 +310,17 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+======================================================================
+Beats and grooves
+
+Some beats and grooves are taken from the Groove MIDI Dataset by Google LLC, licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/), https://magenta.tensorflow.org/datasets/groove. Changed: bars were chosen, put on
+a grid of sixteenths with their timing, and grooves were measured from them.
+Jon Gillick, Adam Roberts, Jesse Engel, Douglas Eck, David Bamman: Learning to Groove with Inverse Sequence Transformations,
+ICML 2019.
+
+
+======================================================================
+stb_image by Sean Barrett and others (github.com/nothings/stb), public domain. It reads the pictures of the expansions.

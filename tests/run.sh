@@ -12,5 +12,5 @@ gcc -shared -fPIC "$HERE/../Steg/tests/fake_alsa.c" -o /tmp/libfakeasound.so
 g++ -std=c++17 -w -Iframework -I"$HERE/../Steg/src" "$HERE/../Steg/tests/test_steps.cpp" -pthread -lz -ldl -o "$T/steps"
 ulimit -s 262144   # the test keeps many plugins on the stack
 bad=0
-for part in timing midi song lfo steps layout; do "$T/steps" $part || bad=1; done
+for part in timing midi song lfo steps layout new rec; do "$T/steps" $part || bad=1; done
 [ $bad = 0 ] && echo "All tests passed" || { echo "SOME TESTS FAILED"; exit 1; }

@@ -9,13 +9,15 @@
 - **Parameter locks**: hold a step and turn a Q-Link, and only this step changes. Tune, filter, sends, sample start, ratchets, volume and more: 26 parameters can be locked, on every step
 - **Real pads as steps**, with velocity: hit a pad to set a step
 - **Up to 128 bars** in one pattern
-- **Pattern and song mode**: 32 patterns, songs of 64 parts, with loops, and mutes and swing for each part
+- **Pattern and song mode**: 32 patterns, songs of 64 parts, with names, loops, and mute, solo and swing for each part
 - **Each drum on its own**: length, speed, swing, mute, solo and mute group
 - **Trig conditions, probability, ratchets and micro timing** for each step
 - **8 LFOs** with up to 32 connections, in time with the MPC
 - **Your kits and samples**: listen to a drum kit inside your running beat before you load it
+- **Record straight onto a drum**: from the MPC's inputs or from another track, with undo
+- **Stretch**: a loop of any tempo fits, for a whole drum or a single step, without changing its pitch
 - **MIDI out**, so that the steps play other tracks or your gear
-- **Steg Send**, a small effect that brings Steg's three sends to the MPC's reverbs and delays
+- **Steg Send**, a small effect that brings Steg's three sends to the MPC's reverbs and delays, and the MPC's inputs to Steg
 
 There are other step sequencers for the MPC. As far as we know, Steg is the first plugin that brings this whole workflow together in one place: steps on the pads, your own samples, parameter locks, conditions, patterns and songs. In some points it goes further than the machines that inspired it. A pattern can have 128 bars, for example.
 
@@ -27,12 +29,12 @@ Steg is for standalone MPCs with MPC OS 3.10.1 or later. It was made and tested 
 
 Steg is a free project by a music hobbyist, made for fun and not for profit. It is not affiliated with, endorsed by or supported by Elektron. Elektron is a name of Elektron Music Machines, used here only to describe the way of working.
 
-**Contents:** [Install](#install) · [The first beat](#the-first-beat) · [Sends](#sends) · [MIDI out](#midi-out) · [The pages](#the-pages) · [If something does not work](#if-something-does-not-work) · [Manual](docs/MANUAL.md)
+**Contents:** [Install](#install) · [The first beat](#the-first-beat) · [Sends](#sends) · [Record](#record) · [MIDI out](#midi-out) · [The pages](#the-pages) · [If something does not work](#if-something-does-not-work) · [Manual](docs/MANUAL.md)
 
 ## Install
 
 1. On the MPC, open **Preferences > Enhancements (Beta)**. Switch on **Enable Enhancements** and **External Plugin Support**.
-2. Download `Steg-and-Steg-Send-1.0.6.zip` from the [releases](../../releases) and unpack it.
+2. Download `Steg-and-Steg-Send-1.1.0.zip` from the [releases](../../releases) and unpack it.
 3. Copy both folders, `yourmind music - VST - Steg` and `yourmind music - VST - Steg Send`, into a folder named `VST2 Plugins` at the top of your MPC's drive, a USB drive or an SD card. Make `VST2 Plugins` if it is not there. Copy the whole folders, not only what is inside them.
 4. Restart the MPC and put Steg on a new plugin track. It is in the browser under **External Plugins**.
 5. **Important:** open the settings of the Steg track and set **MIDI Input Port** to the pads. As long as it stands on All Ports, a connected keyboard can set steps too, because to Steg its notes look like pads.
@@ -55,10 +57,20 @@ A new Steg is empty: no sounds, no steps. Everything you set is saved with the p
 The MPC plays only the first stereo output of a plugin. The sends reach the MPC's effects through Steg Send:
 
 1. In the mixer, open Return 1 and put **Steg Send** in an insert slot before the reverb. Set it to Send 1.
-2. On Steg's SETUP page, the field SENDS should show `1: OK`. Turn on Send Test: you should hear a low beep through the reverb.
+2. On Steg's SETUP page, Sends should show `1: OK`. Turn up Send 1 of a drum: you hear it through the reverb.
 3. For Send 2 and Send 3, put more Steg Sends on the other returns.
 
 ![Steg Send](docs/screenshots/send.png)
+
+## Record
+
+![The RECORD page](docs/screenshots/record.png)
+
+1. Make an audio track, choose its input, and set its **Monitor** to **In**.
+2. Put **Steg Send** on this track and set its Mode to **RECORD**.
+3. In Steg, press the SOUNDS button below the screen again until RECORD shows. Choose a drum and tap **REC**.
+
+You only hear the input while MONITOR is on. Everything else is in the [manual](docs/MANUAL.md#record-a-sample-onto-a-drum-record-page).
 
 ## MIDI out
 
@@ -69,9 +81,9 @@ Steg can play other tracks of the MPC, or gear, with its steps: every drum on a 
 - **TRACKS**: the 16 drums, bars, length, speed, swing, copy and paste, mute and solo.
 - **SONG**: your patterns on the left, the song on the right. The arrows on a part repeat it.
 - **Q-LINKS**: two layers of 16 knobs. LAYOUT lets you choose what each one turns.
-- **SOUNDS**: kits and samples from your drives. **M GROUPS**: press the SOUNDS button again.
+- **SOUNDS**: kits and samples from your drives. Press the SOUNDS button again for **RECORD**, **M GROUPS** and **NAME**.
 - **LFO**: 8 LFOs, and the list of what they move.
-- **SETUP**: MIDI out, sends, pad lights and the volume.
+- **SETUP**: MIDI out, count-in, pad sound, pad lights and the volume.
 
 | SONG | Q-LINKS |
 | --- | --- |
@@ -80,6 +92,10 @@ Steg can play other tracks of the MPC, or gear, with its steps: every drum on a 
 | SOUNDS | M GROUPS |
 | --- | --- |
 | ![The SOUNDS page](docs/screenshots/sounds.png) | ![The M GROUPS page](docs/screenshots/mute-groups.png) |
+
+| NAME | RENAME a pattern |
+| --- | --- |
+| ![The NAME page](docs/screenshots/name.png) | ![Renaming a pattern](docs/screenshots/rename.png) |
 
 | LFO | SETUP |
 | --- | --- |

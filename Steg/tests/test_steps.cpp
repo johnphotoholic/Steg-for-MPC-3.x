@@ -3,7 +3,9 @@
 #define STEG_TEST
 #define STEG_ALSA "/tmp/libfakeasound.so"   // gcc -shared -fPIC "plugins/Steg/tests/fake_alsa.c" -o /tmp/libfakeasound.so
 #include "Steg.cpp"
+#include <functional>
 #include <map>
+#include <set>
 #include <sys/stat.h>
 #include <vector>
 #include <zlib.h>
@@ -142,7 +144,7 @@ static void midiTests()
         }
     }
 }
-static size_t timingBytes(P& p) { return 4u * (size_t)(P::kTracks * (1 + p.patternCount()) + p.partCount_); }
+static size_t timingBytes(P& p) { return 24u * (size_t)p.patternCount() + 4u * (size_t)(P::kTracks * (1 + p.patternCount()) + p.partCount_ + p.modCount_); }
 static void timingTests()   // speed and swing
 {
     using V = std::vector<double>;
@@ -231,6 +233,7 @@ static void songTests()
         tap(g, P::kPartRow1); CHECK(g.p.partSel_ == 0); tap(g, P::kBarsMore); tap(g, P::kBarsMore); tap(g, P::kBarsLess); CHECK(g.p.getInt(P::kPartBars) == 2); CHECK((bars(g, 0, 5) == std::vector<int>{2, 2, 3, 0, 2}));   // a pattern repeats inside its part
         g.p.set(P::kPartBars, 1); g.run(); CHECK(P::unpackPart(g.p.part_[0]).bars == 1);   // the Q-Link
         tap(g, P::kPartRow1 + 1); tap(g, P::kMuteTap1); CHECK(words(g.p, P::kPartInfo1 + 1, 0) == "1 MUTED     2 BARS"); CHECK((bars(g, 0, 4) == std::vector<int>{2, 1, 0, 2}));   // muted only in that part
+        { const uint64_t was = g.p.part_[1]; tap(g, P::kMuteTap1); CHECK((bars(g, 0, 4) == std::vector<int>{2, 2, 0, 2})); g.p.part_[1] = was; }   // drum 1 alone in part 2
         g.p.set(P::kMute, 1); g.run(); CHECK((bars(g, 0, 3) == std::vector<int>{2, 0, 0})); g.p.set(P::kMute, 1); g.run();   // the drum's own mute (drum 2) counts too
         tap(g, P::kPartUp); CHECK(g.p.partSel_ == 0 && (bars(g, 0, 4) == std::vector<int>{1, 0, 2, 1})); tap(g, P::kPartUp); tap(g, P::kPartDown); CHECK(g.p.partSel_ == 1);
         // TRACKS is free: clearing it does not touch the song. While the song plays, TRACKS shows no running light but says so
@@ -241,7 +244,7 @@ static void songTests()
         // the pads on the SONG page are the mutes, on the other pages they are steps
         words(g.p, P::kSongText, 0); g.press(5, 90); g.release(5); CHECK(!g.p.cur(5).on && P::unpackPart(g.p.part_[g.p.partSel_]).mutes >> 5 & 1); words(g.p, P::kSongText, 0); g.press(5, 90); g.release(5); CHECK(!(P::unpackPart(g.p.part_[g.p.partSel_]).mutes >> 5 & 1));
         nap(2); words(g.p, P::kInfo, 0); g.press(5, 90); g.release(5); CHECK(g.p.cur(5).on);
-        sure(g, P::kPatUpdate); CHECK(g.p.pat_[1].load()->steps.size() == 4);
+        sure(g, P::kPatUpdate); CHECK(until([&] { return g.p.pat_[1].load()->steps.size() == 4; }));
         // saved with the project, also cut off anywhere
         std::vector<uint8_t> st; g.p.saveExtraState(st); CHECK(st[0] == 8);
         { Rig h; click(h, 0); click(h, 1); h.p.loadExtraState(st.data(), st.size()); h.run(); CHECK(h.p.patternCount() == 2 && h.p.partCount_ == 2 && h.p.part_[0] == g.p.part_[0] && h.p.part_[1] == g.p.part_[1]); std::vector<uint8_t> again; h.p.saveExtraState(again); CHECK(again.size() == st.size()); h.p.loadExtraState(st.data(), st.size()); h.run(); CHECK(h.p.patternCount() == 2 && h.p.pat_[1].load()->steps.size() == 4); }
@@ -270,6 +273,23 @@ static void songTests()
           tap(g, P::kPartLoop1 + 2); CHECK((next(g, 3) == V{3, 1, 3})); tap(g, P::kPartLoop1); tap(g, P::kPartLoop1 + 2); CHECK((next(g, 3) == V{4, 1, 2})); }                  // and off again: the song goes on from there
         { Rig g; make(g, {1, 1, 1, 1}); CHECK((next(g, 3) == V{1, 2, 3})); tap(g, P::kPartRow1); tap(g, P::kPatRow1); tap(g, P::kPatAdd); CHECK(g.p.partCount_ == 5); CHECK((next(g, 2) == V{4, 1}));    // a part added before the playing one
           tap(g, P::kPartRemove); CHECK((next(g, 2) == V{2, 3})); tap(g, P::kPartRow1 + 2); tap(g, P::kPartUp); CHECK((next(g, 2) == V{2, 4})); }                                  // the playing part 3 moved up: 1 3 2 4
+        {   // RENAME: the name shows in both lists, is in the project, stays on UPDATE and goes with DELETE; no name = PATTERN 1
+            auto until = [&](auto done) { for (int i = 0; i < 400 && !done(); ++i) nap(5); return done(); };
+            Rig g; g.p.prepare(44100, 128); make(g, {1, 1, 1, 1}); tap(g, P::kPatRow1 + 1); auto text = [&] { return words(g.p, P::kPatNameText, 0); }; CHECK(text() == "PATTERN 2_"); nap(60);
+            auto hit = [&](int p) { g.p.set(p, 1); CHECK(until([&] { text(); return !g.p.getBool(p); })); nap(20); }; auto key = [&](char c) { hit(P::kNameKey1 + (int)std::string("1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM").find(c)); };
+            hit(P::kNameDelete); CHECK(text() == "PATTERN _"); hit(P::kNameOld); CHECK(text() == "PATTERN 2_"); hit(P::kNameKey1 + 38); hit(P::kNameSpace); key('2'); CHECK(text() == "Verse 2_"); for (char c : std::string("ABCDEFGHIJKL")) key(c); CHECK(text() == "Verse 2abcdefghi_"); for (int i = 0; i < 9; ++i) hit(P::kNameDelete); hit(P::kNameSpace);
+            nap(1300); CHECK(until([&] { return words(g.p, P::kPatText1 + 1, 0) == "Verse 2"; })); CHECK(words(g.p, P::kPatText1, 0) == "PATTERN 1" && words(g.p, P::kPartText1 + 1, 0) == "2   Verse 2" && words(g.p, P::kPartText1, 0) == "1   PATTERN 1");
+            std::vector<uint8_t> st; g.p.saveExtraState(st); { Rig h; h.p.loadExtraState(st.data(), st.size()); h.run(); CHECK(words(h.p, P::kPatText1 + 1, 0) == "Verse 2" && words(h.p, P::kPatText1, 0) == "PATTERN 1"); }
+            { Rig h; h.p.loadExtraState(st.data(), st.size() - 96); h.run(); CHECK(words(h.p, P::kPatText1 + 1, 0) == "PATTERN 2" && h.p.partCount_ == 4); }   // saved before 1.0.10
+            text(); nap(60); hit(P::kNameClear); CHECK(text() == "_"); nap(1300); CHECK(until([&] { return words(g.p, P::kPatText1 + 1, 0) == "PATTERN 2"; }));
+        }
+        {   // the keys of the chosen part: tap = muted, again = solo, again = as before; a solo leaves the others out, their mutes come back
+            Rig g; g.p.prepare(44100, 128); make(g, {1, 1, 1, 1}); tap(g, P::kPartRow1); auto part = [&] { return P::unpackPart(g.p.part_[0]); }; auto look = [&](int t) { words(g.p, P::kSongText, 0); nap(60); g.run(); return g.p.getInt(P::kMuteState1 + t); };
+            tap(g, P::kMuteTap1 + 2); CHECK(part().silent() == 4u && look(2) == 2 && look(0) == 1); tap(g, P::kMuteTap1); tap(g, P::kMuteTap1); CHECK(part().silent() == 0xFFFEu && look(0) == 3 && look(1) == 4 && look(2) == 2); CHECK(words(g.p, P::kPartInfo1, 0) == "1 SOLO     1 BAR");
+            tap(g, P::kMuteTap1 + 15); tap(g, P::kMuteTap1 + 15); CHECK(part().silent() == 0x7FFEu); CHECK(P::unpackPart(g.p.part_[1]).silent() == 0u); g.p.set(P::kPartSwing, 60); g.run();
+            std::vector<uint8_t> st; g.p.saveExtraState(st); { Rig h; h.p.loadExtraState(st.data(), st.size()); h.run(); CHECK(h.p.part_[0] == g.p.part_[0] && h.p.part_[1] == g.p.part_[1] && P::unpackPart(h.p.part_[0]).solos == 0x8001u && P::unpackPart(h.p.part_[0]).swing == 60); }
+            tap(g, P::kPartLoop1); CHECK(part().loop && part().solos == 0x8001u); tap(g, P::kMuteTap1 + 15); tap(g, P::kMuteTap1); CHECK(part().silent() == 4u && part().swing == 60 && look(2) == 2 && look(1) == 1);
+        }
         { Rig g; make(g, {1, 1, 1, 1}); g.p.part_[40] = 0; tap(g, P::kPartLoop1 + 1); tap(g, P::kPartLoop1 + 3); tap(g, P::kPartRow1 + 1); tap(g, P::kBarsMore); tap(g, P::kMuteTap1 + 5); CHECK(g.p.part_[1] == P::packPart({1, 2, 1u << 5, true}));
           CHECK(g.p.getInt(P::kPartLoopState1) == 0 || g.p.getInt(P::kPartLoopState1) == 1); std::vector<uint8_t> st; g.p.saveExtraState(st); Rig h; h.p.loadExtraState(st.data(), st.size()); h.run(); for (int i = 0; i < 4; ++i) CHECK(h.p.part_[i] == g.p.part_[i]);
           Rig k; k.p.loadExtraState(st.data(), st.size() - 8 - timingBytes(g.p)); k.run(); CHECK(k.p.partCount_ == 4 && !k.p.anyLoop() && k.p.songBars() == 5); }                             // a project of 0.8.0 has no loops
@@ -287,11 +307,11 @@ static void layoutTests()
     auto tap = [](Rig& g, int p) { g.p.set(p, 1); g.run(); };
     auto near = [](float a, float b) { return std::fabs(a - b) < 1e-3f; };
     {   // the slots: at first the factory layout; a turn goes to the parameter, and the slot follows it
-        Rig g; g.run(); CHECK(P::target(g.p.slot_[0]) == P::kBar && P::target(g.p.slot_[1]) == P::kTune && P::target(g.p.slot_[12]) == P::kMicro && g.p.slot_[13] == 0 && P::target(g.p.slot_[31]) == P::kPan);
-        CHECK(words(g.p, P::slotAt(14), 0) == "80 %" && words(g.p, P::kSlotName1 + 14, 0) == "Volume" && words(g.p, P::kSlotText1 + 14, 0) == "80 %" && words(g.p, P::kSlotName1 + 13, 0) == "FREE");
+        Rig g; g.run(); CHECK(P::target(g.p.slot_[0]) == P::kBar && P::target(g.p.slot_[1]) == P::kTune && P::target(g.p.slot_[12]) == P::kMicro && P::target(g.p.slot_[13]) == P::kStretch && P::target(g.p.slot_[31]) == P::kPan);
+        CHECK(words(g.p, P::slotAt(14), 0) == "80 %" && words(g.p, P::kSlotName1 + 14, 0) == "Volume" && words(g.p, P::kSlotText1 + 14, 0) == "80 %" && words(g.p, P::kSlotName1 + 13, 0) == "Stretch");
         g.p.setNormalised(P::slotAt(14), 0.25f); g.run(); CHECK(near(g.p.get(P::kLevel), 25) && near(g.p.levelOf(0), 0.25f)); CHECK(near(g.p.getNormalised(P::slotAt(30)), 0.25f));   // it is on both layers
         g.p.set(P::kTrackTap1 + 3, 1); g.run(); CHECK(near(g.p.getNormalised(P::slotAt(14)), 0.8f) && near(g.p.levelOf(0), 0.25f) && near(g.p.levelOf(3), 0.8f)); g.run({}, 400); CHECK(near(g.p.levelOf(3), 0.8f));
-        g.p.setNormalised(P::slotAt(13), 0.5f); g.run({}, 400); CHECK(g.p.getNormalised(P::slotAt(13)) == 0.0f);   // a free one does nothing
+        g.p.slot_[13] = 0; g.run(); g.p.setNormalised(P::slotAt(13), 0.5f); g.run({}, 400); CHECK(g.p.getNormalised(P::slotAt(13)) == 0.0f);   // a free one does nothing
         // locks work through the slots
         g.press(4, 90); g.p.setNormalised(P::slotAt(1), 0.75f); g.run(); g.p.setNormalised(P::slotAt(16), 0.5f); g.run(); g.release(4); g.run(); CHECK(g.p.cur(4).locks == (1u << P::lTune | 1u << P::lCutoff) && std::abs((int)g.p.cur(4).v[P::lTune] - 49151) < 3); CHECK(near(g.p.getNormalised(P::slotAt(1)), 0.5f)); g.press(4, 90); g.run(); CHECK(near(g.p.getNormalised(P::slotAt(1)), 0.75f));
         g.run({}, 200); g.release(4); CHECK(g.p.cur(4).on && near(g.p.base_[3][P::lTune], 0.5f));
@@ -309,11 +329,19 @@ static void layoutTests()
     {   // the Bar takes 12 clicks of a Q-Link for a bar, up and down, also slowly, at both ends and after a rest
         Rig g; g.run(); const int k = P::slotAt(0); auto turn = [&](int clicks) { for (int c = 0; c < std::abs(clicks); ++c) { g.p.setNormalised(k, mpc::clamp(g.p.getNormalised(k) + (clicks > 0 ? 1 : -1) / 128.0f, 0.0f, 1.0f)); g.run({}, 20); } }; auto rest = [&] { g.run({}, 400); }; auto bar = [&] { return g.p.getInt(P::kBar); };
         turn(11); CHECK(bar() == 1); turn(1); CHECK(bar() == 2 && g.p.bar_ == 1); turn(12); CHECK(bar() == 3); turn(-12); CHECK(bar() == 2); rest(); turn(-12); CHECK(bar() == 1); turn(-9); CHECK(bar() == 1); rest(); turn(12); CHECK(bar() == 2);
-        rest(); turn(60); CHECK(bar() == 7); rest(); CHECK(g.p.getNormalised(k) == 0.5f && bar() == 7); turn(64); CHECK(bar() == 12); rest(); turn(-12); CHECK(bar() == 11); rest(); turn(-63); rest(); CHECK(bar() == 6); turn(-64); CHECK(bar() == 1);
+        rest(); turn(60); CHECK(bar() == 7); rest(); CHECK(std::fabs(g.p.getNormalised(k) - 0.5f) < 0.11f && bar() == 7); turn(64); CHECK(bar() == 12); rest(); turn(-12); CHECK(bar() == 11); rest(); turn(-63); rest(); CHECK(bar() == 6); turn(-64); CHECK(bar() == 1);
         // turned on without a rest at the end of the knob's way, it goes on by itself after a moment
         rest(); turn(200); g.run({}, 400); const int far = bar(); CHECK(far >= 11); turn(12); CHECK(bar() == far + 1);
-        g.p.set(P::kBar, 128); g.run(); rest(); CHECK(g.p.getNormalised(k) == 1.0f && bar() == 128); turn(-12); CHECK(bar() == 127); rest(); turn(12); CHECK(bar() == 128); rest(); turn(-36); rest(); CHECK(bar() == 125);
+        g.p.set(P::kBar, 128); g.run(); rest(); CHECK(g.p.getNormalised(k) > 0.89f && bar() == 128); turn(-12); CHECK(bar() == 127); rest(); turn(12); CHECK(bar() == 128); rest(); turn(-36); rest(); CHECK(bar() == 125);
         CHECK(words(g.p, k, 0) == "125");
+        // turned on and on, it never stands still, also fast and where the MPC still counts from the old place for some clicks
+        g.p.set(P::kBar, 1); g.run(); rest(); for (int b = 2; b <= 128; ++b) { turn(12); if (bar() != b) { std::printf("is %d, not %d, knob %f\n", bar(), b, g.p.getNormalised(k)); CHECK(bar() == b); break; } } for (int b = 127; b >= 1; --b) { turn(-12); if (bar() != b) { std::printf("is %d, not %d, knob %f\n", bar(), b, g.p.getNormalised(k)); CHECK(bar() == b); break; } }
+        for (int lag : {1, 5}) for (int size : {1, 3})
+        {
+            g.p.set(P::kBar, 40); g.run(); rest(); float mine = g.p.getNormalised(k), was = mine; int old = 0;
+            auto roll = [&](int n) { for (int c = 0; c < std::abs(n); ++c) { const float now = g.p.getNormalised(k); if (std::fabs(now - was) > 0.1f && old == 0) old = lag; if (old == 0 || --old == 0) mine = now; mine = mpc::clamp(mine + (float)(n > 0 ? size : -size) / 128.0f, 0.0f, 1.0f); was = mine; g.p.setNormalised(k, mine); g.run({}, 8); } };
+            roll(240 / size); CHECK(std::abs(bar() - 60) <= 1); roll(-240 / size); CHECK(std::abs(bar() - 40) <= 1);
+        }
     }
     {   // LAYOUT: choose a place, choose a parameter, on to the next place; turning a Q-Link chooses its place and changes nothing
         Rig g; g.p.prepare(44100, 128); g.run(); nap(2); words(g.p, P::kLayText, 0); CHECK(g.p.layoutPage());
@@ -336,7 +364,7 @@ static void layoutTests()
     }
     {   // the MPC reads the names of the knobs when Steg is loaded: always those of the factory layout. Nothing is written outside the project
         const std::string names = tmp + "/VST2 Plugins/Steg Q-Names.txt"; put(names, "steg-q-links 1\nlevel\n");   // from an older version: no longer read
-        Rig g; CHECK(g.p.param(P::slotAt(0)).name == "Bar" && g.p.param(P::slotAt(12)).name == "Micro Timing" && g.p.param(P::slotAt(13)).name == "Q-Link 14" && g.p.param(P::slotAt(16)).name == "Cutoff" && g.p.param(P::slotAt(16)).id == "qlink17");
+        Rig g; CHECK(g.p.param(P::slotAt(0)).name == "Bar" && g.p.param(P::slotAt(12)).name == "Micro Timing" && g.p.param(P::slotAt(13)).name == "Stretch" && g.p.param(P::slotAt(16)).name == "Cutoff" && g.p.param(P::slotAt(16)).id == "qlink17");
         g.p.prepare(44100, 128); g.run(); std::remove(names.c_str());
         tap(g, P::kPlace1); tap(g, P::kPick1 + 13); CHECK(words(g.p, P::slotAt(0), 0) == "Volume  80 %" && words(g.p, P::slotAt(1), 0) == "+0.0 st");   // the old name still stands above it, so the value says the new one
         nap(3300); CHECK(!mpc::detail::fileExists(names) && !mpc::detail::fileExists(tmp + "/Steg/Steg Q-Links.txt"));
@@ -352,7 +380,7 @@ static void layoutTests()
         static std::atomic<int> updates; updates = 0;
         AEffect* e = VSTPluginMain([](AEffect*, VstInt32 op, VstInt32, VstIntPtr, void*, float) -> VstIntPtr { if (op == audioMasterUpdateDisplay) ++updates; return op == audioMasterVersion ? 2400 : 0; }); CHECK(e);
         P& p = *static_cast<P*>(static_cast<mpc::Plugin*>(e->object)); auto name = [&](int i) { char b[64] = {}; e->dispatcher(e, effGetParamName, P::slotAt(i), 0, b, 0); return std::string(b); }; auto say = [&](int i) { char b[64] = {}; e->dispatcher(e, effGetParamDisplay, P::slotAt(i), 0, b, 0); return std::string(b); };
-        CHECK(name(0) == "Bar" && name(13) == "Q-Link 14" && name(16) == "Cutoff"); { char b[64] = {}; e->dispatcher(e, effGetParamName, P::kTrack, 0, b, 0); CHECK(std::string(b) == "Track"); }
+        CHECK(name(0) == "Bar" && name(13) == "Stretch" && name(16) == "Cutoff"); { char b[64] = {}; e->dispatcher(e, effGetParamName, P::kTrack, 0, b, 0); CHECK(std::string(b) == "Track"); }
         p.prepare(44100, 128); for (int i = 0; i < 80; ++i) { words(p, P::kInfo, 0); nap(10); } CHECK(updates == 0);
         nap(2); words(p, P::kLayText, 0); p.slot_[0] = 13; p.slot_[13] = 14; p.layoutChanged(); for (int i = 0; i < 60; ++i) { words(p, P::kLayText, 0); nap(10); } CHECK(updates == 0 && say(0) == "Volume  80 %");
         nap(2); words(p, P::kInfo, 0); CHECK(until([&] { return updates == 1; })); CHECK(name(0) == "Volume" && name(13) == "Pan" && say(0) == "80 %"); for (int i = 0; i < 60; ++i) { words(p, P::kInfo, 0); nap(10); } CHECK(updates == 1);
@@ -420,7 +448,7 @@ static void lfoTests()
     }
     {   // the page: connections are added, changed, chosen and removed
         Rig g; P& p = g.p; p.prepare(44100, 128); g.run(); CHECK(p.modSel_ == -1 && words(p, P::kModTrack, 3) == "-" && words(p, P::kModDepth, 3) == "-"); CHECK(until([&] { return words(p, P::kModTo1, 0) == "ADD connects LFO 1 to drum 1" && words(p, P::kLfoText1 + 2, 0) == "1/4" && p.getInt(P::kLfoWave1 + 5) == 5; }));
-        p.set(P::kModDepth, 60); g.run(); tap(g, P::kModRemove); tap(g, P::kModNext); tap(g, P::kModRow1); CHECK(p.modCount_ == 0 && p.modSel_ == -1);
+        tap(g, P::kModRemove); tap(g, P::kModNext); tap(g, P::kModRow1); CHECK(p.modCount_ == 0 && p.modSel_ == -1);
         p.set(P::kTrackTap1 + 2, 1); g.run(); tap(g, P::kLfoTap1 + 4); CHECK(p.lfoSel_ == 4 && p.getInt(P::kLfoWave) == 4 && p.getInt(P::kLfoSpeed) == 3); p.set(P::kLfoSpeed, 6); g.run(); CHECK(P::unpackLfo(p.lfo_[4]).speed == 6 && P::unpackLfo(p.lfo_[0]).speed == 7);
         tap(g, P::kModAdd); CHECK(p.modCount_ == 1 && p.modSel_ == 0 && p.getInt(P::kModLfo) == 5 && p.getInt(P::kModTrack) == 3 && p.getInt(P::kModGoal) == 0 && near(p.get(P::kModDepth), 50));
         p.set(P::kModGoal, 3); p.set(P::kModDepth, -80); g.run(); CHECK(until([&] { return words(p, P::kModFrom1, 0) == "LFO 5" && words(p, P::kModTo1, 0).find("Pan") != std::string::npos && words(p, P::kModBy1, 0) == "-80 %" && p.getInt(P::kModState1) == 2 && p.getInt(P::kLfoKey1 + 4) == 2; }));
@@ -457,7 +485,234 @@ static void lfoTests()
     }
 }
 
-int main(int argc, char** v)   // "midi", "song", "timing", "layout", "lfo" or "steps" runs one part, for several at the same time
+// New in 1.0.7: Stretch, the offset of the LFOs, the MPC's count-in, and hearing a drum while Steg plays.
+static void newTests()
+{
+    auto until = [](Rig& g, auto f) { for (int i = 0; i < 600 && !f(); ++i) { nap(5); g.run(); } return f(); };
+    auto near = [](double a, double b, double by) { return std::fabs(a - b) < by; };
+    auto load = [](Rig& g, int t, const char* name) { Browser::Entry e{Browser::Wav, name, tmp + "/" + name + ".wav"}; g.p.loadWavOn(t, e); g.p.audition_ = 0; g.run(); };
+    auto copies = [](Rig& g) { int n = 0; for (auto& c : g.p.copy_) n += c.sound != nullptr; return n; };
+    auto right = [](Rig& g, size_t from, size_t to) { double l = 0, r = 0; for (size_t i = from; i < to; ++i) { l += std::fabs(g.l[i % 128]); r += std::fabs(g.r[i % 128]); } return r / (l + r + 1e-12); };
+    (void)right;
+    {   // the algorithm: exact length, same pitch, attacks where they belong
+        for (int ms : {30, 180, 700}) for (int choice = 1; choice < stretch::kChoices; ++choice) for (int tune : {0, 700, -1200})
+        {
+            Sound s; s.l.resize((size_t)(44100 * ms / 1000)); for (size_t i = 0; i < s.l.size(); ++i) s.l[i] = 0.5f * std::sin(6.283185 * 441 * i / 44100.0);
+            if (choice > 5 && ms != 180) continue;
+            const stretch::Key k{1, choice, tune, 12000, 0, s.l.size(), s.l.size()}; auto o = stretch::make(s, k, [] { return false; }); CHECK(o != nullptr); if (!o) continue;
+            CHECK(near((double)o->l.size() * std::pow(2.0, -tune / 1200.0), stretch::beats(choice) * 22050, 2)); float top = 0; bool ok = true; for (float x : o->l) { top = std::max(top, std::fabs(x)); ok = ok && std::isfinite(x); } CHECK(ok && top < 1.2f && top > 0.2f);
+            if (ms == 700 && choice >= 2) { int up = 0; const size_t a = o->l.size() / 4, b = o->l.size() * 3 / 4; for (size_t i = a; i < b; ++i) up += o->l[i - 1] < 0 && o->l[i] >= 0; const double hz = up * 44100.0 / (double)(b - a); if (!near(hz, 441, 9)) std::printf("choice %d tune %d: %.1f Hz\n", choice, tune, hz); CHECK(near(hz, 441, 9)); }
+        }
+        Sound e; CHECK(!stretch::make(e, {1, 3, 0, 12000, 0, 50000, 50000}, [] { return false; })); e.l.assign(50000, 0.0f); auto z = stretch::make(e, {1, 3, 0, 12000, 0, 50000, 50000}, [] { return false; }); CHECK(z && z->l.size() == 44100);
+        CHECK(!stretch::make(e, {1, 3, 0, 12000, 0, 50000, 50000}, [] { return true; })); CHECK(stretch::length({1, 7, 0, 100, 0, 50000, 50000}, 44100) == 0); CHECK(stretch::length({1, 3, 0, 12000, 10000, 35000, 50000}, 44100) == 22050);
+    }
+    {   // a tone of 3 s lasts 2 beats; a lock on one step, another tempo, another sound, OFF again
+        Rig g; g.p.prepare(44100, 128); load(g, 0, "tone"); g.p.setLength(64); g.p.set(P::kStretch, 3); g.run(); CHECK(until(g, [&] { return copies(g) == 1; }));
+        auto sounds = [&] { g.playing = false; g.run({}, 1300); g.rec.clear(); g.ppq = 0; g.playing = true; g.run({}, 1300); g.playing = false; size_t n = 0; for (size_t i = 0; i < g.rec.size(); ++i) if (std::fabs(g.rec[i]) > 1e-3f) n = i; return (double)n / 44100; };
+        g.p.step(0, 0, 0).on = 1; double t = sounds(); CHECK(near(t, 1.0, 0.03)); g.p.set(P::kStretch, 0); g.run(); CHECK(until(g, [&] { return copies(g) == 0; })); t = sounds(); CHECK(near(t, 3.0, 0.03));
+        g.p.step(0, 0, 0).on = 0; g.press(0, 100); g.p.set(P::kStretch, 5); g.run(); g.release(0); CHECK(g.p.step(0, 0, 0).locks == 1u << P::lStretch && g.p.getInt(P::kStretch) == 0); CHECK(until(g, [&] { return copies(g) == 1; })); t = sounds(); CHECK(near(t, 2.0, 0.03));
+        g.p.step(0, 0, 0).v[P::lTune] = P::pack(g.p.param(P::kTune).toNormalised(12)); g.p.step(0, 0, 0).locks = 1u << P::lStretch | 1u << P::lTune; nap(300); CHECK(until(g, [&] { return copies(g) == 1 && g.p.copy_[0].key.tune == 1200; })); t = sounds(); CHECK(near(t, 2.0, 0.03));   // an octave higher, still a bar
+        std::vector<uint8_t> st; g.p.saveExtraState(st); CHECK(st[0] == 9); Rig h; h.p.loadExtraState(st.data(), st.size()); h.run(); CHECK(h.p.step(0, 0, 0).locks == (1u << P::lStretch | 1u << P::lTune) && h.p.stretchOf(P::unpack(h.p.step(0, 0, 0).v[P::lStretch])) == 5);
+        for (size_t n = 0; n < st.size(); n += 7) { Rig k; k.p.loadExtraState(st.data(), n); k.run(); }
+        load(g, 0, "click"); CHECK(until(g, [&] { return copies(g) == 1 && g.p.copy_[0].key.sound == g.p.sound_[0]->id; })); g.p.step(0, 0, 0).locks = 0; g.p.saveExtraState(st = {}); CHECK(st[0] == 8);   // no Stretch: 1.0.6 can open it
+    }
+    {   // Stretch uses the part from Start to End: three tones in a row, only the middle one is heard, and it lasts the whole bar
+        Sound* x = new Sound(); for (int i = 0; i < 90000; ++i) x->l.push_back(0.5f * std::sin(6.2831853f * (i < 30000 ? 200.0f : i < 60000 ? 400.0f : 800.0f) * (float)i / 44100.0f));
+        Rig g; g.p.prepare(44100, 128); load(g, 0, "click"); g.run(); g.p.pending_[0] = x; g.p.setLength(64); g.p.set(P::kStretch, 5); g.p.set(P::kStart, 34.5f); g.p.set(P::kEnd, 66); g.p.step(0, 0, 0).on = 1; g.run({}, 3);
+        auto middle = [&] { for (const auto& c : g.p.copy_) if (c.sound && std::abs((int)c.key.from - 30739) < 200 && std::abs((int)c.key.to - 59400) < 200) return true; return false; }; CHECK(until(g, middle)); CHECK(copies(g) == 1);
+        auto play = [&] { g.playing = false; g.run({}, 1600); g.rec.clear(); g.ppq = 0; g.playing = true; g.run({}, 1300); g.playing = false; }; auto last = [&] { size_t n = 0; for (size_t i = 0; i < g.rec.size(); ++i) if (std::fabs(g.rec[i]) > 1e-3f) n = i; return (double)n / 44100; };
+        auto pitch = [&](double from, double to) { int n = 0; for (size_t i = (size_t)(from * 44100) + 1; i < (size_t)(to * 44100); ++i) n += g.rec[i - 1] < 0 && g.rec[i] >= 0; return n / (to - from); };
+        play(); CHECK(near(last(), 2.0, 0.03)); CHECK(near(pitch(0.1, 0.5), 400, 12) && near(pitch(1.4, 1.9), 400, 12));
+        // a slice: the step locks Start, the speed stays, so it plays the second half of the bar, from the same copy
+        g.p.step(0, 0, 0).v[P::lStart] = P::pack(0.505f); g.p.step(0, 0, 0).locks = 1u << P::lStart; nap(400); g.run({}, 5); play(); CHECK(near(last(), 1.0, 0.05)); CHECK(copies(g) == 1);
+        // a slice from outside the drum's part, at the same speed: 100 % to 66 % of the sample are 34 % / 31.8 % of a bar
+        g.p.step(0, 0, 0).v[P::lStart] = P::pack(0.68f); g.p.step(0, 0, 0).v[P::lEnd] = P::pack(1.0f); g.p.step(0, 0, 0).locks = 1u << P::lStart | 1u << P::lEnd; CHECK(until(g, [&] { return copies(g) == 2; })); play(); CHECK(near(last(), 2.0 * 29412 / 28661, 0.05) && near(pitch(0.3, 1.2), 800, 25));
+        g.p.step(0, 0, 0).v[P::lStretch] = P::pack(g.p.param(P::kStretch).toNormalised(3)); g.p.step(0, 0, 0).locks = 1u << P::lStart | 1u << P::lEnd | 1u << P::lStretch; nap(500); CHECK(until(g, [&] { return copies(g) == 2; })); play(); CHECK(near(last(), 1.0, 0.03));   // its own Stretch: its own part
+        g.p.set(P::kReverse, 1); g.run(); play(); CHECK(near(last(), 1.0, 0.03));
+    }
+    {   // Start and End go to the next zero crossing, the front of a cut sample fades in and every end fades out: no jump anywhere
+        Sound x; for (int i = 0; i < 44100; ++i) { x.l.push_back(0.8f * std::sin(6.2831853f * 55.0f * (float)i / 44100.0f)); x.r.push_back(x.l.back()); }
+        for (float p = 1; p < 99; p += 3.7f) { const Cut c = cutOf(x, p, 100 - p * 0.3f); CHECK(std::fabs(x.l[c.from]) < 0.005f && std::fabs(x.l[c.to]) < 0.005f && std::fabs((double)c.from - p * 0.0099 * 44100) < 210); }
+        CHECK(cutOf(x, 0, 100).from == 0 && cutOf(x, 0, 100).to == 44100); Sound dc; dc.l.assign(9000, 0.5f); CHECK(cutOf(dc, 50, 80).from == 4455 && cutOf(dc, 50, 80).to == 7200); Sound tiny; tiny.l.assign(3, 0.1f); CHECK(cutOf(tiny, 100, 0).to <= 3);
+        for (int back : {0, 1}) for (int length : {0, 3})
+        {
+            Rig g; load(g, 0, "click"); Sound* y = new Sound(); for (int i = 0; i < 30000; ++i) y->l.push_back(0.8f); g.p.pending_[0] = y; g.p.set(P::kStart, 20); g.p.set(P::kEnd, 70); g.p.set(P::kReverse, (float)back); g.p.set(P::kLength, (float)length); g.p.step(0, 0, 0).on = 1; g.run({}, 3);   // the worst case: no zero anywhere
+            g.rec.clear(); g.playing = true; g.run({}, 160); float jump = 0, top = 0; for (size_t i = 1; i < g.rec.size(); ++i) { jump = std::max(jump, std::fabs(g.rec[i] - g.rec[i - 1])); top = std::max(top, std::fabs(g.rec[i])); } CHECK(top > 0.05f && jump < top / 200);
+        }
+        Rig g; load(g, 0, "click"); g.p.step(0, 0, 0).on = 1; g.run({}, 3); g.rec.clear(); g.playing = true; g.run({}, 20); CHECK(g.hits() == 1);   // with Start at 0 % the attack stays as it is
+    }
+    {   // sounds, tempo and knobs change all the time while it plays; nothing is read after it was deleted (see it with the sanitizer)
+        Rig g; g.p.prepare(44100, 128); for (int t = 0; t < 4; ++t) { load(g, t, t % 2 ? "tone" : "click"); for (int i = 0; i < 16; i += 2) g.p.step(t, 0, i).on = 1; g.p.base_[t][P::lStretch] = 0.3f + 0.1f * t; }
+        g.playing = true; for (int i = 0; i < 260; ++i) { if (i % 9 == 0) { Browser::Entry e{Browser::Wav, "x", tmp + (i % 2 ? "/tone.wav" : "/click.wav")}; g.p.loadWavOn(i % 4, e); } if (i % 40 == 0) g.p.base_[i / 40 % 4][P::lTune] = 0.3f + 0.002f * (float)i; if (i % 70 < 60) g.run({}, 3); nap(4); }
+        for (float x : g.rec) if (!std::isfinite(x) || std::fabs(x) > 8) { CHECK(false); break; }
+    }
+    {   // the offset moves the zero line: a sine on Pan goes to both sides, or only to one
+        auto pan = [&](int depth, int offset, double& lo, double& hi)
+        {
+            Rig g; load(g, 0, "tone"); g.p.step(0, 0, 0).on = 1; g.p.lfo_[0] = P::pack4(P::Lfo{0, 5, 0, 0}); g.p.mod_[0] = P::pack4(P::Mod{0, 1, 3, depth, offset}); g.p.modCount_ = 1; g.run(); g.playing = true; lo = 1; hi = 0;
+            for (int i = 0; i < 12; ++i) g.run();
+            for (int b = 0; b < 600; ++b) { double l = 0, r = 0; for (int i = 0; i < 4; ++i) { g.run(); for (int k = 0; k < 128; ++k) { l += std::fabs(g.l[k]); r += std::fabs(g.r[k]); } } b += 3; const double x = r / (l + r); lo = std::min(lo, x); hi = std::max(hi, x); }
+        };
+        double lo, hi; pan(50, 0, lo, hi); CHECK(near(lo, 0.333, 0.03) && near(hi, 0.667, 0.03)); pan(50, 50, lo, hi); CHECK(near(lo, 0.5, 0.02) && hi > 0.97); pan(50, -50, lo, hi); CHECK(lo < 0.03 && near(hi, 0.5, 0.02)); pan(0, 100, lo, hi); CHECK(lo > 0.97);
+        for (int l : {0, 7}) for (int t : {0, 16}) for (int o = -100; o <= 100; ++o) { const P::Mod m = P::unpackMod(P::pack4(P::Mod{l, t, 25, -o, o})); CHECK(m.lfo == l && m.track == t && m.goal == 25 && m.depth == -o && m.offset == o); }
+        Rig g; g.p.set(P::kModAdd, 1); g.run(); g.p.set(P::kModOffset, -40); g.run(); CHECK(P::unpackMod(g.p.mod_[0]).offset == -40 && P::unpackMod(g.p.mod_[0]).depth == 50); g.p.set(P::kModAdd, 1); g.run(); CHECK(near(g.p.get(P::kModOffset), 0, 0.1)); g.p.set(P::kModRow1, 1); g.run(); CHECK(near(g.p.get(P::kModOffset), -40, 0.1));
+        std::vector<uint8_t> st; g.p.saveExtraState(st); CHECK(st[0] == 8); Rig h; h.p.loadExtraState(st.data(), st.size()); h.run(); CHECK(h.p.modCount_ == 2 && h.p.mod_[0] == g.p.mod_[0] && h.p.mod_[1] == g.p.mod_[1]);
+        Rig k; k.p.loadExtraState(st.data(), st.size() - 8); k.run(); CHECK(k.p.modCount_ == 2 && P::unpackMod(k.p.mod_[0]).offset == 0 && P::unpackMod(k.p.mod_[0]).depth == 50);   // a project of 1.0.6
+    }
+    {   // several LFOs on one drum: tapping an LFO shows what it moves, the first turn of a knob connects a new one, and all of them move together
+        Rig g; P& p = g.p; load(g, 0, "tone"); p.step(0, 0, 0).on = 1; auto tap = [&](int i) { p.set(i, 1); g.run(); };
+        tap(P::kLfoTap1); p.set(P::kModGoal, 3); g.run(); CHECK(p.modCount_ == 1 && p.mod_[0] == P::pack4(P::Mod{0, 1, 3, 50}));
+        tap(P::kLfoTap1 + 1); CHECK(p.modSel_ == -1 && p.lfoSel_ == 1 && words(p, P::kModDepth, 0) == "-"); p.set(P::kModGoal, 2); g.run(); CHECK(p.modCount_ == 2 && p.mod_[0] == P::pack4(P::Mod{0, 1, 3, 50}) && p.mod_[1] == P::pack4(P::Mod{1, 1, 2, 50}));
+        tap(P::kLfoTap1 + 4); p.set(P::kModDepth, 80); g.run(); CHECK(p.modCount_ == 3 && p.mod_[2] == P::pack4(P::Mod{4, 1, 0, 80})); p.set(P::kModGoal, 4); g.run(); CHECK(p.modCount_ == 3 && p.mod_[2] == P::pack4(P::Mod{4, 1, 4, 80}));
+        tap(P::kLfoTap1); CHECK(p.modSel_ == 0 && p.getInt(P::kModGoal) == 3); tap(P::kLfoTap1 + 1); CHECK(p.modSel_ == 1 && p.getInt(P::kModGoal) == 2 && p.lfoSel_ == 1); p.set(P::kModLfo, 1); g.run(); CHECK(P::unpackMod(p.mod_[1]).lfo == 0); p.set(P::kModLfo, 2); g.run(); tap(P::kLfoTap1 + 6); p.set(P::kModLfo, 5); g.run(); CHECK(p.modCount_ == 3 && p.modSel_ == 2 && p.lfoSel_ == 4);
+        float by[P::kLocks + 1] = {}; CHECK(p.lfoSum(0, 1.0, false, by) == (1u << P::lPan | 1u << P::lLevel | 1u << P::lTune)); CHECK(by[P::lPan] != 0 && by[P::lLevel] != 0 && by[P::lTune] != 0);
+        g.playing = true; double pan[2] = {1, 0}, vol[2] = {1e9, 0}; std::set<int> pitch;
+        for (int b = 0; b < 32; ++b) { double l = 0, r = 0; int up = 0; float last = 0; for (int i = 0; i < 20; ++i) { g.run(); for (int k = 0; k < 128; ++k) { l += std::fabs(g.l[k]); r += std::fabs(g.r[k]); const float x = g.l[k] + g.r[k]; up += last < 0 && x >= 0; last = x; } } const double x = r / (l + r); pan[0] = std::min(pan[0], x); pan[1] = std::max(pan[1], x); vol[0] = std::min(vol[0], l + r); vol[1] = std::max(vol[1], l + r); pitch.insert(up / 10); }
+        CHECK(pan[1] - pan[0] > 0.2 && vol[1] > 1.3 * vol[0] && pitch.size() > 1);
+    }
+    {   // the MPC's count-in, as measured on an MPC XL and a Live II: silent until the real start, and then step 1 at once
+        struct T : Rig { double bar = 0; bool rec_ = false; void go(double beats, bool still) { for (double e = 0; e < beats - 1e-9; e += block * 2.0 / 44100) { float* o[2] = {l.data(), r.data()}; mpc::ProcessContext c; c.outputs = o; c.numOutputs = 2; c.numFrames = block; c.midi = nullptr; c.numMidiEvents = 0;
+            auto& x = c.transport; x.valid = x.ppqValid = x.tempoValid = true; x.playing = playing; x.recording = rec_; x.ppqPos = ppq; x.barStartPpq = still ? bar : std::floor(ppq / 4 + 1e-6) * 4; x.bpm = 120; p.process(c); if (playing) ppq += block * 2.0 / 44100; rec.insert(rec.end(), l.begin(), l.begin() + block); } } };
+        auto first = [&](int set, bool recording, double from, double count) { T g; load(g, 0, "click"); for (int i : {0, 4, 8, 12}) g.p.step(0, 0, i).on = 1; g.p.set(P::kCountIn, (float)set); g.go(1, true); g.rec.clear(); g.rec_ = recording; g.playing = true;
+            if (count > 0) { g.ppq = from; g.go(count, true); } g.ppq = 0; g.go(8, false); for (size_t i = 0; i < g.rec.size(); ++i) if (std::fabs(g.rec[i]) > 1e-3f) return (double)i / 22050; return -1.0; };
+        for (double from : {12.2042, 1.43, 0.7}) { CHECK(near(first(2, true, from, 4), 4, 0.02)); CHECK(near(first(1, true, from, 4), 4, 0.02)); CHECK(near(first(3, true, from, 8), 8, 0.02)); }
+        CHECK(near(first(1, true, 12.2042, 8), 8, 0.02)); CHECK(near(first(1, true, 0, 0), 0, 0.02)); CHECK(near(first(0, true, 0, 0), 0, 0.02)); CHECK(near(first(2, false, 0, 0), 0, 0.02)); CHECK(first(0, true, 1.43, 4) < 1);
+    }
+    {   // Pad Sound: off in a new Steg. On, a pad sounds with its velocity, also with the locks of its step, and the song stays as loud
+        Rig g; load(g, 0, "click"); g.press(0, 100); g.release(0); g.run({}, 60); CHECK(!g.p.getBool(P::kPadSound) && g.peak(0, g.rec.size()) == 0.0f); g.p.set(P::kPadSound, 1); g.run();
+        auto hit = [&](int s, int v) { g.rec.clear(); g.press(s, v); g.release(s); g.run({}, 60); return g.peak(0, g.rec.size()); };
+        const float loud = hit(3, 127), soft = hit(4, 64); CHECK(loud > 0.1f && near(soft / loud, 64.0 * 64 / 127 / 127, 0.02)); g.p.base_[0][P::lLevel] = 0.4f; g.p.showView(); g.run({}, 60); CHECK(near(hit(5, 127) / loud, 0.5, 0.02)); CHECK(g.p.duck_ == 1.0f);
+        // played in time, a little early or late: one hit, not two
+        for (int early : {8, 2, -4}) { Rig h; load(h, 0, "click"); h.p.set(P::kPadSound, 1); h.run(); h.playing = true; h.run({}, 173 - early); h.rec.clear(); h.press(4, 127); h.run({}, 60); h.release(4); CHECK(h.hits() == 1); CHECK(h.p.step(0, 0, 4).on); h.rec.clear(); h.run({}, 689); CHECK(h.hits() == 1); }   // step 5 comes after 172.3 blocks
+    }
+    {   // a drum that is chosen while Steg plays: heard once, the rest is quieter for a moment, no step is set and none is lost
+        Rig g; load(g, 0, "tone"); load(g, 5, "click"); g.p.step(0, 0, 0).on = 1; g.playing = true; g.run({}, 100); g.rec.clear(); g.run({}, 40); const float before = g.peak(2000, 5000); g.p.set(P::kTrackTap1 + 5, 1); g.run(); g.rec.clear(); CHECK(g.p.voices_[33].active || g.p.voices_[32].active); CHECK(g.p.voices_[0].active || g.p.voices_[1].active);
+        g.run({}, 700); CHECK(near(g.peak(80000, 89000), before, 0.02)); CHECK(!g.p.voices_[32].active && !g.p.voices_[33].active);
+        Rig h; load(h, 0, "tone"); load(h, 5, "tone"); h.p.base_[5][P::lPan] = 1.0f; h.p.step(0, 0, 0).on = 1; h.playing = true; h.run({}, 100); h.p.base_[0][P::lPan] = 0.0f; h.playing = false; h.run({}, 60); h.ppq = 0; h.playing = true; h.run({}, 100); h.rec.clear(); h.run({}, 40); const float full = h.peak(0, 5000);
+        h.p.set(P::kTrackTap1 + 5, 1); h.run({}, 100); h.rec.clear(); h.run({}, 40); CHECK(near(h.peak(0, 5000) / full, 0.35, 0.03)); h.run({}, 420); h.rec.clear(); h.run({}, 300); CHECK(h.peak(35000, 38000) > 0.95f * full);   // 1.5 s, then back
+        for (int i = 0; i < 40; ++i) { h.p.set(P::kTrackTap1 + (i % 2 ? 0 : 5), 1); h.run({}, 3); } for (float x : h.rec) if (std::fabs(x) > 1.5f) { CHECK(false); break; }
+    }
+}
+// The page RECORD: a stand-in for Steg Send hands over a sound, Steg records it, saves it and plays it.
+static void recTests()
+{
+    struct Desk   // Steg with its page RECORD on the screen, and an audio track with Steg Send
+    {
+        Rig g; RecIn in; bool sends = true; long long n = 0; std::function<float(long long, int)> sound = [](long long, int) { return 0.0f; };
+        Desk(int block = 128) { g.block = block; g.p.prepare(44100, 128); in.join(); CHECK(until([&] { step(1); return g.p.take_.load() && g.p.recHears_; })); }
+        bool until(std::function<bool()> f) { for (int i = 0; i < 1500; ++i) { if (f()) return true; nap(2); } return false; }
+        void step(int blocks)
+        {
+            for (int b = 0; b < blocks; ++b)
+            {
+                if (b % 64 == 0) words(g.p, P::kRecText, 0);
+                float l[512], r[512]; for (int i = 0; i < g.block; ++i, ++n) { l[i] = sound(n, 0); r[i] = sound(n, 1); }
+                if (sends) in.write(l, r, (uint32_t)g.block);
+                g.run();
+            }
+        }
+        void tap(int p) { g.p.set(p, 1); step(1); }
+        std::string path() { std::lock_guard<std::mutex> l(g.p.sourceM_); return g.p.source_[0].path; }
+        bool done() { return until([&] { step(1); return g.p.recState_ == P::rReady; }) && until([&] { step(1); return !g.p.pending_[g.p.track_]; }); }
+    };
+    auto tone = [](double hz, float a) { return [=](long long n, int) { return a * (float)std::sin(6.283185307 * hz * (double)n / 44100); }; };
+    for (int block : {64, 128, 512})   // AT ONCE, two channels: what was played is on the drum, bit by bit
+    {
+        Desk d(block); d.g.p.set(P::kRecBegin, 0); d.sound = [](long long n, int c) { return c ? -0.25f : (float)((n * 7919) % 1000) / 2000.0f; };
+        d.g.p.set(P::kTrackTap1 + 4, 1); d.step(4); d.tap(P::kRec); CHECK(d.g.p.recState_ == P::rRuns); d.step(44100 / block); d.tap(P::kRec); CHECK(d.done());
+        const Sound& s = *d.g.p.sound_[4]; CHECK(std::abs((int)s.l.size() - 44100) < 2 * block + 2 && s.r.size() == s.l.size());
+        int at = 0; while (at < 1000 && std::fabs(s.l[500] - (float)((at * 7919) % 1000) / 2000.0f) > 1e-5f) ++at;
+        bool same = at < 1000; for (int i = 500; same && i < 40000; ++i) same = std::fabs(s.l[(size_t)i] - (float)(((at + i - 500) * 7919LL) % 1000) / 2000.0f) < 1e-5f && std::fabs(s.r[(size_t)i] + 0.25f) < 1e-5f;
+        CHECK(same); CHECK(s.l[0] == 0.0f && s.r[0] == 0.0f);
+        CHECK(d.g.p.source_[4].name.rfind("Steg Rec ", 0) == 0 && d.g.p.source_[4].path.find("/Steg/Recordings/") != std::string::npos && mpc::detail::fileExists(d.g.p.source_[4].path) && !mpc::detail::fileExists(d.g.p.source_[4].path + ".new"));
+        CHECK(words(d.g.p, P::kRecText, 0) == "ON DRUM 5" && words(d.g.p, P::kName1 + 4, 0) == d.g.p.source_[4].name);
+    }
+    {   // BY SOUND waits, and keeps the first moment of the attack; LEFT, RIGHT and MONO
+        for (int input : {0, 1, 2, 3})
+        {
+            Desk d; d.g.p.set(P::kRecInput, input); d.tap(P::kRec); d.step(300); CHECK(d.g.p.recState_ == P::rWaits && d.g.p.recLen_ == 0 && words(d.g.p, P::kRecText, 0) == "WAITING FOR A SOUND");
+            const long long at = d.n + 1000; d.sound = [at](long long n, int c) { return n < at ? 0.001f : c ? 0.2f : 0.6f; };
+            d.step(100); CHECK(d.g.p.recState_ == P::rRuns); d.tap(P::kRec); CHECK(d.done());
+            const Sound& s = *d.g.p.sound_[0]; const float l[4] = {0.6f, 0.6f, 0.2f, 0.4f}; CHECK(s.r.empty() == (input != 0));
+            CHECK(std::fabs(s.l[255]) < 0.01f && std::fabs(s.l[256] - l[input]) < 1e-4f && std::fabs(s.l[4000] - l[input]) < 1e-4f); if (input == 0) CHECK(std::fabs(s.r[4000] - 0.2f) < 1e-4f);
+        }
+        Desk d; d.tap(P::kRec); d.step(5); d.tap(P::kRec); CHECK(d.g.p.recState_ == P::rReady && d.g.p.source_[0].path == "kick");   // a second tap calls it off
+    }
+    {   // WITH BAR: from one bar line to the next, to the frame, although the sound comes in a little later
+        for (int block : {128, 512})
+        {
+            Desk d(block); d.g.p.set(P::kRecBegin, 2); d.g.p.set(P::kCountIn, 0); d.step(3); d.tap(P::kRec); d.step(20); CHECK(d.g.p.recState_ == P::rWaits);
+            d.g.ppq = 3.0; const long long at = d.n; d.g.playing = true; d.sound = [at](long long n, int) { const long long x = (n - at - 22050) % 88200; return x >= 0 && x < 50 ? 0.5f : 0.01f; };   // a click on each bar line
+            d.step(3 * 22050 / block); CHECK(d.g.p.recState_ == P::rRuns); d.tap(P::kRec); CHECK(d.g.p.recState_ == P::rEnds); d.step(3 * 22050 / block); CHECK(d.g.p.recState_ != P::rRuns); CHECK(d.done());
+            const Sound& s = *d.g.p.sound_[0]; std::printf("with bar, block %d: %d frames, click %g %g\n", block, (int)s.l.size(), s.l[45], s.l[52]);
+            CHECK(std::abs((int)s.l.size() - 88200) <= 2 && s.l[45] > 0.4f && std::fabs(s.l[60]) < 0.02f);
+        }
+    }
+    {   // Start, End and Reverse begin fresh; UNDO brings back the sound with them, REDO the recording; steps and Stretch stay
+        Desk d; d.sound = tone(200, 0.5f); d.g.p.set(P::kStart, 30); d.g.p.set(P::kEnd, 60); d.g.p.set(P::kReverse, 1); d.g.p.set(P::kStretch, 5); d.g.p.step(0, 0, 3).on = 1; d.step(2);
+        d.g.p.set(P::kRecBegin, 0); d.tap(P::kRec); d.step(100); d.tap(P::kRec); CHECK(d.done()); d.step(2);
+        CHECK(d.g.p.get(P::kStart) < 0.01f && d.g.p.get(P::kEnd) > 99.9f && !d.g.p.getBool(P::kReverse) && d.g.p.getInt(P::kStretch) == 5 && d.g.p.step(0, 0, 3).on);
+        CHECK(d.until([&] { d.step(1); return d.g.p.getInt(P::kRecUndoState) == 1; })); const std::string rec = d.g.p.source_[0].path;
+        d.tap(P::kRecUndo); CHECK(d.until([&] { d.step(1); return d.path() == "kick" && d.g.p.getInt(P::kRecUndoState) == 2 && std::fabs(d.g.p.get(P::kStart) - 30) < 0.01f; })); CHECK(std::fabs(d.g.p.get(P::kEnd) - 60) < 0.01f && d.g.p.getBool(P::kReverse));
+        d.tap(P::kRecUndo); CHECK(d.until([&] { d.step(1); return d.path() == rec && d.g.p.get(P::kEnd) > 99.9f; })); CHECK(mpc::detail::fileExists(rec));
+        d.g.p.set(P::kTrackTap1 + 1, 1); CHECK(d.until([&] { d.step(1); return d.g.p.getInt(P::kRecUndoState) == 0; }));
+        // it belongs to the project like any other sound
+        std::vector<uint8_t> st; d.g.p.saveExtraState(st); Rig h; h.p.loadExtraState(st.data(), st.size()); h.run(); h.p.reload(); h.run(); CHECK(h.p.source_[0].path == rec && h.p.sound_[0]->l.size() > 10000);
+    }
+    {   // the picture and the lights; PLAY to the end and STOP; Start and End are heard
+        Desk d; d.sound = [](long long n, int) { return n / 11025 % 2 ? 0.8f : 0.0f; }; d.g.p.set(P::kRecBegin, 0); d.tap(P::kRec); d.step(700);
+        CHECK(d.until([&] { d.step(1); return d.g.p.getInt(P::kColumn1 + 10) >= 16 && d.g.p.getInt(P::kColumn1 + 90) == 0 && d.g.p.getInt(P::kRecState) == P::rRuns; })); CHECK(words(d.g.p, P::kRecText, 0).rfind("RECORDING", 0) == 0);
+        d.tap(P::kRec); CHECK(d.done()); CHECK(d.until([&] { d.step(1); int high = 0, low = 0; for (int c = 0; c < P::kColumns; ++c) { const int v = d.g.p.getInt(P::kColumn1 + c) % 16; high += v > 10; low += v == 1; } return high > 25 && low > 20; }));
+        d.sound = tone(300, 0.5f); d.step(400); CHECK(d.until([&] { d.step(1); return d.g.p.getInt(P::kRecLeft) == 21; }));
+        d.sound = [](long long, int) { return 0.0f; }; d.g.p.set(P::kEnd, 50); d.step(2); d.g.rec.clear(); const size_t len = d.g.p.sound_[0]->l.size(); d.tap(P::kRecPlay); CHECK(d.g.p.recPlays_); d.step((int)(len / 2 / 128) + 20); CHECK(!d.g.p.recPlays_);
+        CHECK(d.g.peak(len / 4, len / 2 - 1000) > 0.1f && d.g.peak(len / 2 + 200, d.g.rec.size()) == 0.0f);
+        d.tap(P::kRecPlay); d.step(30); d.tap(P::kRecPlay); d.step(4); d.g.rec.clear(); d.step(100); CHECK(!d.g.p.recPlays_ && d.g.peak(0, d.g.rec.size()) == 0.0f);
+    }
+    {   // while Steg plays, recording goes on and the pattern is not touched
+        Desk d; click(d.g, 3); d.g.p.step(3, 0, 0).on = 1; d.g.p.step(3, 0, 8).on = 1; d.sound = tone(200, 0.3f); d.g.p.set(P::kRecBegin, 0); d.g.p.set(P::kCountIn, 0); d.g.playing = true; d.step(2); d.g.rec.clear(); d.tap(P::kRec); d.step(1300); CHECK(d.g.hits() >= 3); d.tap(P::kRec); CHECK(d.done()); CHECK(d.g.p.sound_[0]->l.size() > 160000);
+    }
+    {   // no input: REC does nothing and says so. The effect is taken away while it records: what is there is kept
+        Desk d; d.sends = false; d.step(400); CHECK(!d.g.p.recHears_ && words(d.g.p, P::kRecText, 0) == "NO INPUT. STEG SEND: RECORD?"); d.tap(P::kRec); CHECK(d.g.p.recState_ == P::rReady);
+        d.sends = true; d.sound = tone(200, 0.3f); d.step(20); CHECK(d.g.p.recHears_); d.g.p.set(P::kRecBegin, 0); d.tap(P::kRec); d.step(200); d.sends = false; d.step(400); CHECK(d.done()); CHECK(d.g.p.sound_[0]->l.size() > 20000 && d.g.p.source_[0].path != "kick");
+    }
+    {   // MONITOR: Steg asks, Steg Send answers, and the key shows what it says
+        Desk d; d.in.tellMonitor(false); d.step(2); CHECK(!d.g.p.recMonitor_); d.tap(P::kRecMonitor); CHECK(d.in.monitorWish() == 2 && d.in.monitorWish() == 0); d.in.tellMonitor(true);
+        CHECK(d.until([&] { d.step(1); return d.g.p.getBool(P::kRecMonitorState); })); d.tap(P::kRecMonitor); CHECK(d.in.monitorWish() == 1);
+    }
+    {   // NAME: typing, whole words, DELETE, OLD NAME; the file follows when the page is left, and an older project still finds it
+        CHECK(P::numberOf("Steg Rec 0012.wav") == 12 && P::numberOf("0012.wav") == 0 && P::numberOf("Kick 12.wav") == 0 && P::numberOf("Vox a012.wav") == 0 && P::numberOf("A 12345.wav") == 12345);
+        Desk d; d.sound = tone(200, 0.4f); d.g.p.set(P::kRecBegin, 0); d.tap(P::kRec); d.step(50); d.tap(P::kRec); CHECK(d.done());
+        const std::string old = d.path(), number = old.substr(old.size() - 9); std::vector<uint8_t> st; d.g.p.saveExtraState(st);
+        auto text = [&] { return words(d.g.p, P::kNameText, 0); };
+        auto hit = [&](int p) { d.g.p.set(p, 1); CHECK(d.until([&] { text(); d.step(1); return !d.g.p.getBool(p); })); };
+        auto type = [&](const char* w) { for (; *w; ++w) hit(*w == ' ' ? (int)P::kNameSpace : P::kNameKey1 + (int)std::string("1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM").find(*w)); };
+        text(); nap(60); type("MY VOX-A2"); CHECK(text() == "My Vox-A2_"); hit(P::kNameDelete); hit(P::kNameDelete); hit(P::kNameKey1 + 37); CHECK(text() == "My Vox- Kick_"); hit(P::kNameOld); CHECK(text().find("Steg Rec") == 0);
+        hit(P::kNameKey1 + 43); hit(P::kNameKey1 + 44); type(" 7 ABCDEFGHIJKLMNOPQ"); CHECK(text() == "Vox Loop 7 Abcdefghi_"); hit(P::kNameClear); CHECK(text() == "_"); hit(P::kNameKey1 + 43); type(" ");
+        CHECK(mpc::detail::fileExists(old)); CHECK(d.until([&] { d.step(1); return d.path() != old; }) || d.until([&] { d.step(1); return d.path() != old; }));
+        CHECK(d.path() == old.substr(0, old.rfind('/')) + "/Vox " + number.substr(1)); CHECK(mpc::detail::fileExists(d.path()) && !mpc::detail::fileExists(old)); CHECK(words(d.g.p, P::kName1, 0) == "Vox");
+        Rig h; h.p.loadExtraState(st.data(), st.size()); h.run(); h.p.reload(); h.run(); CHECK(!h.p.missing_[0] && h.p.sound_[0]->l.size() > 5000 && h.p.source_[0].path == d.path());
+        const std::string f = d.path().substr(0, d.path().rfind('/')); CHECK(P::numberOf(P::newRecording(f) + ".wav") == P::numberOf(d.path().substr(f.size() + 1)) + 1);
+        CHECK(d.until([&] { d.step(1); return d.g.p.getInt(P::kRecUndoState) == 1 || (words(d.g.p, P::kRecText, 0), false); }));   // UNDO still knows it
+    }
+    {   // a sample of the user's own: only its name in this project changes; an empty drum has none
+        Desk d; Browser::Entry e{Browser::Wav, "click", tmp + "/click.wav"}; d.g.p.loadWavOn(0, e); d.step(2); words(d.g.p, P::kNameText, 0); nap(60); d.g.p.set(P::kNameKey1 + 37, 1);
+        CHECK(d.until([&] { words(d.g.p, P::kNameText, 0); d.step(1); return words(d.g.p, P::kName1, 0) == "Kick"; })); nap(1500); d.step(5); nap(50); CHECK(d.path() == tmp + "/click.wav" && mpc::detail::fileExists(d.path()) && words(d.g.p, P::kName1, 0) == "Kick");
+        d.g.p.set(P::kTrackTap1 + 3, 1); d.step(2); CHECK(words(d.g.p, P::kNameText, 0) == "THIS DRUM HAS NO SOUND"); nap(60); d.g.p.set(P::kNameKey1, 1); nap(60); CHECK(words(d.g.p, P::kName1 + 3, 0) == "-");
+    }
+    for (float db : {-12.0f, 12.0f})   // Gain: heard in the recording, and by the lights and BY SOUND
+    {
+        Desk d; d.sound = [](long long, int) { return 0.01f; }; d.g.p.set(P::kRecGain, db); d.step(20); d.tap(P::kRec); d.step(20); CHECK((d.g.p.recState_ == P::rRuns) == (db > 0)); CHECK(words(d.g.p, P::kRecGain, db) == (db > 0 ? "+12 dB" : "-12 dB"));
+        if (db < 0) continue; d.step(50); d.tap(P::kRec); CHECK(d.done()); CHECK(std::fabs(d.g.p.sound_[0]->l[3000] - 0.0398f) < 1e-3f);
+    }
+    {   // a minute is the limit; a drive that can't be written to leaves the drum as it was
+        Desk d(512); d.sound = tone(100, 0.3f); d.g.p.set(P::kRecBegin, 0); d.tap(P::kRec); d.step(61 * 44100 / 512); CHECK(d.done()); CHECK(d.g.p.sound_[0]->l.size() == 60 * 44100);
+        const std::string was = d.g.p.source_[0].path; std::string from[3]; int k = 0; for (const std::string& f : P::layoutFiles("x")) { from[k] = f.substr(0, f.rfind('/')) + "/Recordings"; std::rename(from[k].c_str(), (from[k] + "-away").c_str()); put(from[k], "x"); ++k; }
+        d.tap(P::kRec); d.step(100); d.tap(P::kRec); CHECK(d.done()); CHECK(d.g.p.source_[0].path == was && words(d.g.p, P::kRecText, 0) == "CAN'T SAVE: IS THE DRIVE FULL?");
+        for (int i = 0; i < k; ++i) { std::remove(from[i].c_str()); std::rename((from[i] + "-away").c_str(), from[i].c_str()); }
+    }
+}
+
+int main(int argc, char** v)   // "rec", "new", "midi", "song", "timing", "layout", "lfo" or "steps" runs one part, for several at the same time
 {
     char dir[] = "/tmp/stegXXXXXX"; tmp = mkdtemp(dir); wavFile(tmp + "/click.wav", 3000, 8); wavFile(tmp + "/tone.wav", 440, 3000);
     const std::string part = argc > 1 ? v[1] : "";
@@ -467,6 +722,8 @@ int main(int argc, char** v)   // "midi", "song", "timing", "layout", "lfo" or "
     if (part.empty() || part == "timing") timingTests();
     if (part.empty() || part == "layout") layoutTests();
     if (part.empty() || part == "lfo") lfoTests();
+    if (part.empty() || part == "new") newTests();
+    if (part.empty() || part == "rec") recTests();
     if (!part.empty() && part != "steps") { std::printf(fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0; }
     {   // a pad sets a step silently; a tap clears it
         Rig g; g.press(0, 90); g.release(0); g.run({}, 50);
@@ -775,7 +1032,7 @@ int main(int argc, char** v)   // "midi", "song", "timing", "layout", "lfo" or "
         CHECK(words(g.p, P::kDrumText1, 0) == "GROUP 3" && words(g.p, P::kDrumText1 + 7, 0) == " ");
         g.p.set(P::kMute, 1); g.run(); CHECK(g.p.mix_[1] == 1 && after() > 0.1f); g.p.set(P::kMute, 1); g.run();
         g.p.set(P::kDrumTap1 + 1, 1); g.run(); CHECK(g.p.choke_[1] == 0 && after() > 0.1f);   // taken out again
-        g.playing = false; g.run({}, 1100); g.ppq = 0; g.playing = true; g.run({}, 60); g.p.set(P::kTrackTap1, 1); g.run(); g.p.set(P::kMute, 1); g.run({}, 4); g.rec.clear(); g.run({}, 20); CHECK(g.peak(0, 2560) < 1e-4f);
+        g.playing = false; g.run({}, 1100); g.ppq = 0; g.playing = true; g.run({}, 60); g.p.set(P::kTrackTap1, 1); g.run(); g.p.set(P::kMute, 1); g.run({}, 4); CHECK(!g.p.voices_[0].active && !g.p.voices_[1].active); g.run({}, 700); g.rec.clear(); g.run({}, 20); CHECK(g.peak(0, 2560) < 1e-4f);
         int k[16] = {1, 8, 0, 2}; P::fitGroups(k); CHECK(k[0] == 1 && k[1] == 8 && k[3] == 2); int m[16] = {12, 30, 12, 5, 30, -2, 7}; P::fitGroups(m); CHECK(m[0] == 1 && m[1] == 2 && m[2] == 1 && m[3] == 0 && m[4] == 2 && m[5] == 0 && m[6] == 0);
     }
     {   // a project of 0.5.0: 15 locks in 16 bits, and the volume was not lockable
@@ -787,7 +1044,7 @@ int main(int argc, char** v)   // "midi", "song", "timing", "layout", "lfo" or "
     }
     {   // every value can be locked to one step and comes back with the project; CLEAR LOCKS removes them all
         Rig g; g.press(0, 90); for (int k = 0; k < P::kLocks; ++k) { const int i = P::lockParam(k); const float n = g.p.getNormalised(i); g.p.setNormalised(i, n > 0.5f ? 0.25f : 0.75f); } g.run(); g.release(0); CHECK(g.p.cur(0).locks == (1u << P::kLocks) - 1);
-        std::vector<uint8_t> st; g.p.saveExtraState(st); CHECK(st[0] == 8); Rig h; h.p.loadExtraState(st.data(), st.size()); h.run(); CHECK(h.p.cur(0).on && h.p.cur(0).locks == g.p.cur(0).locks); for (int k = 0; k < P::kLocks; ++k) CHECK(h.p.cur(0).v[k] == g.p.cur(0).v[k] && std::fabs(h.p.base_[0][k] - g.p.base_[0][k]) < 1e-6f);
+        std::vector<uint8_t> st; g.p.saveExtraState(st); CHECK(st[0] == 9); Rig h; h.p.loadExtraState(st.data(), st.size()); h.run(); CHECK(h.p.cur(0).on && h.p.cur(0).locks == g.p.cur(0).locks); for (int k = 0; k < P::kLocks; ++k) CHECK(h.p.cur(0).v[k] == g.p.cur(0).v[k] && std::fabs(h.p.base_[0][k] - g.p.base_[0][k]) < 1e-6f);
         h.press(0, 20); h.p.set(P::kUnlock, 1); h.run(); h.release(0); CHECK(h.p.cur(0).on && h.p.cur(0).locks == 0);
     }
     {   // the volume: of the drum, locked to a step, and MIDI ONLY still silences both. Then the other new values

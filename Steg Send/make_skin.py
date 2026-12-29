@@ -8,8 +8,10 @@ shutil.copytree(os.path.join(HERE, "build", "yourmind music - VST - Steg Send", 
 path = os.path.join(OUT, "TUI.json")
 tui = json.load(open(path))
 page = tui["pageData"]["tabs"][0]["componentDefinition"]["componentsData"]
-for text, param, y, size in ((None, 2, 240, 36), ("Plays this send of Steg here. The track's own sound passes through.", 0, 300, 27),
-                             ("One Steg Send per send: set one to Send 1, one to Send 2, one to Send 3.", 0, 342, 27)):
+for text, param, y, size in ((None, 2, 240, 36), ("SEND: plays this send of Steg here. One Steg Send for each send you use.", 0, 300, 27),
+                             ("RECORD: hands the sound of this track to the page RECORD in Steg.", 0, 342, 27),
+                             ("To record an input: put it on an audio track with this input and Monitor In.", 0, 384, 27),
+                             ("Monitor OFF: you don't hear this track while it is on RECORD, but Steg does.", 0, 426, 27)):
     data = {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": float(size)},
             "colour": "ffffffff" if text is None else "ffa0a0a6", "justification": "left verticallyCentred", "case": "Original"},
             "type": "Text" if text else "Value", "handleName": "Data"}

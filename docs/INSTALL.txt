@@ -1,4 +1,4 @@
-Steg 1.0.6 and Steg Send 1.0.6 - plugins for Akai MPC standalone
+Steg 1.1.0 and Steg Send 1.1.0 - plugins for Akai MPC standalone
 by yourmind music
 ========================================================================
 

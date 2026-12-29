@@ -23,12 +23,16 @@
 //
 // Pad lights are NOT part of Akai's plugin SDK, see PadLights.h.
 
+#include <array>
 #include "mpc_plugin.h"
 #include "Browser.h"
 #include "MidiOut.h"
 #include "PadLights.h"
+#include "RecIn.h"
 #include "SendBus.h"
+#include "CountIn.h"
 #include "Sound.h"
+#include "Stretch.h"
 #include "dsp/svf.h"
 
 #include <sys/stat.h>
@@ -41,7 +45,7 @@
 class Steg : public mpc::Plugin
 {
 public:
-    static constexpr int kSteps = 16, kTracks = 16, kBeatFrames = 20, kBarMax = 128, kGroup = 16, kGroups = 8, kPatterns = 32, kParts = 64, kSongRows = 6, kSlots = 32, kPlaces = 16, kTargets = 30, kFirstTargets = 28, kSpeeds = 8, kLfos = 8, kWaves = 8, kMods = 32, kModRows = 5, kGoals = 26, kLenMax = kBarMax * kSteps;
+    static constexpr int kSteps = 16, kTracks = 16, kBeatFrames = 20, kColumns = 96, kMeter = 24, kLetters = 37, kNameKeys = 45, kBarMax = 128, kGroup = 16, kGroups = 8, kPatterns = 32, kParts = 64, kSongRows = 6, kSlots = 32, kPlaces = 16, kTargets = 31, kFirstTargets = 28, kSpeeds = 8, kLfos = 8, kWaves = 8, kMods = 32, kModRows = 5, kGoals = 26, kLenMax = kBarMax * kSteps;
     // The numbers are permanent: projects and the screen pages use them. New ones go at the end.
     enum
     {
@@ -64,7 +68,9 @@ public:
         kLfoTap1, kLfoKey1 = kLfoTap1 + kLfos, kLfoWave1 = kLfoKey1 + kLfos, kLfoText1 = kLfoWave1 + kLfos, kLfoTitle = kLfoText1 + kLfos, kLfoWave, kLfoSpeed, kLfoRestart, kLfoPhase,
         kModLfo, kModTrack, kModGoal, kModDepth, kModWheel, kModRow1, kModFrom1 = kModRow1 + kModRows, kModTo1 = kModFrom1 + kModRows, kModBy1 = kModTo1 + kModRows, kModState1 = kModBy1 + kModRows,
         kModAdd = kModState1 + kModRows, kModRemove, kModPrev, kModNext, kPartLoop1, kPartLoopState1 = kPartLoop1 + kSongRows, kBeat = kPartLoopState1 + kSongRows,
-        kSpeed, kSwing, kSpeedText, kSwingText, kSlower, kFaster, kSwingLess, kSwingMore, kPartSwing, kPartSwingLess, kPartSwingMore, kNoteInfo, kPick29, kPick30, kPickState29, kPickState30, kClassic, kSongLight, kNumParams
+        kSpeed, kSwing, kSpeedText, kSwingText, kSlower, kFaster, kSwingLess, kSwingMore, kPartSwing, kPartSwingLess, kPartSwingMore, kNoteInfo, kPick29, kPick30, kPickState29, kPickState30, kClassic, kSongLight, kModOffset, kCountIn, kStretch, kPick31, kPickState31, kPadSound,
+        kRec, kRecPlay, kRecUndo, kRecInput, kRecBegin, kRecState, kRecPlays, kRecUndoState, kRecLeft, kRecRight, kRecText, kColumn1, kRecMonitor = kColumn1 + kColumns, kRecMonitorState, kRecGain,
+        kNameKey1, kNameSpace = kNameKey1 + kNameKeys, kNameDelete, kNameClear, kNameOld, kNameText, kPatNameText, kNumParams
     };
     // The Q-Links 1 to 16 have the numbers that their parameters had up to 0.6: the MPC keeps the numbers of its knobs with the
     // project, so in an old one the knobs find the layout too. Those parameters took the free places in the row of the slots.
@@ -73,20 +79,20 @@ public:
         static const int p[kPlaces] = {kSlot1, kSlot2, kSlot3, kSlot4, kSlot5, kSlot6, kSlot7, kSlot8, kSlot9, kSlot10, kSlot11, kSlot12, kSlot13, kSlot14, kSlot15, kSlot16};
         return i < kPlaces ? p[i] : kSlot17 + i - kPlaces;
     }
-    static int pickParam(int a) { return a < kFirstTargets ? kPick1 + a : kPick29 + a - kFirstTargets; }
-    static int pickState(int a) { return a < kFirstTargets ? kPickState1 + a : kPickState29 + a - kFirstTargets; }
+    static int pickParam(int a) { return a < kFirstTargets ? kPick1 + a : a < 30 ? kPick29 + a - kFirstTargets : (int)kPick31; }
+    static int pickState(int a) { return a < kFirstTargets ? kPickState1 + a : a < 30 ? kPickState29 + a - kFirstTargets : (int)kPickState31; }
     // How long a step of a drum is, in ticks. A bar has a whole number of steps at each speed.
     static constexpr int kTicks = 24, kNormal = 4, kNoSwing = 50;
     static int ticksOf(int speed) { static const int n[kSpeeds] = {192, 96, 48, 32, 24, 16, 12, 6}; return n[speed]; }
     static int slotOf(int index) { for (int i = 0; i < kSlots; ++i) if (slotAt(i) == index) return i; return -1; }
-    static constexpr int kLocks = 25;   // new ones at the end: projects are saved in this order
+    static constexpr int kLocks = 26;   // new ones at the end: projects are saved in this order
     static int lockParam(int k)
     {
         static const int p[kLocks] = {kTune, kDecay, kSend1, kSend2, kSend3, kLength, kRatchet, kRamp, kProb, kCond, kCutoff, kReso, kPan, kStart, kAttack, kLevel,
-                                       kFType, kFEnv, kFDecay, kDrive, kBits, kRate, kEnd, kReverse, kMicro};
+                                       kFType, kFEnv, kFDecay, kDrive, kBits, kRate, kEnd, kReverse, kMicro, kStretch};
         return p[k];
     }
-    enum { lTune, lDecay, lSend1, lSend2, lSend3, lLength, lRatchet, lRamp, lProb, lCond, lCutoff, lReso, lPan, lStart, lAttack, lLevel, lFType, lFEnv, lFDecay, lDrive, lBits, lRate, lEnd, lReverse, lMicro };
+    enum { lTune, lDecay, lSend1, lSend2, lSend3, lLength, lRatchet, lRamp, lProb, lCond, lCutoff, lReso, lPan, lStart, lAttack, lLevel, lFType, lFEnv, lFDecay, lDrive, lBits, lRate, lEnd, lReverse, lMicro, lStretch };
 
     static mpc::PluginInfo makeInfo()
     {
@@ -94,7 +100,7 @@ public:
         i.name = "Steg";
         i.vendor = "yourmind music";
         i.uniqueId = MPC_FOURCC('M', 'g', 'I', 'l');   // == "uid" in plugin.json
-        i.version = 1006;
+        i.version = 1100;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -175,7 +181,7 @@ public:
         addParam(hidden(button("pagedown", "Page Down")));
         addParam(hidden(text("where", "Where")));
         addParam(hidden(text("pagetext", "Page Text")));
-        addParam(hidden(button("sendtest", "Send Test")));
+        addParam(hidden(button("sendtest", "Send Test")));   // until 1.0.8; it does nothing now, but the places of the parameters must stay
         addParam(hidden(text("sendinfo", "Send Info")));
         addParam(hidden(button("ownlen", "Own Length")));
         addParam(hidden(button("lenmode", "Set Length")));
@@ -232,7 +238,7 @@ public:
         numbered("partinfo", "Part Info", kSongRows, text);
         numbered("partstate", "Part State", kSongRows, [](const char* id, const char* name) { return choiceParam(id, name, {"none", "there", "chosen", "playing", "both"}, 0); });
         numbered("mutetap", "Mute Tap", kTracks, button);
-        numbered("mutestate", "Mute State", kTracks, [](const char* id, const char* name) { return choiceParam(id, name, {"none", "on", "muted"}, 0); });
+        numbered("mutestate", "Mute State", kTracks, [](const char* id, const char* name) { return choiceParam(id, name, {"none", "on", "muted", "solo", "silent"}, 0); });
         addParam(hidden(button("patadd", "Add To Song")));
         addParam(hidden(button("patedit", "Edit Pattern")));
         addParam(hidden(button("patupdate", "Update Pattern")));
@@ -318,6 +324,34 @@ public:
         for (const char* n : {"29", "30"}) addParam(hidden(choiceParam((std::string("pickstate") + n).c_str(), (std::string("Pick State ") + n).c_str(), {"unused", "used", "chosen"}, 0)));
         addParam(hidden(boolParam("classicpads", "Classic Pads", false)));
         addParam(hidden(choiceParam("songlight", "Song Light", {"off", "dim", "on"}, 0)));
+        addParam(floatParam("modoffset", "Offset", -100.0f, 100.0f, 0.0f, "", 0));
+        addParam(choiceParam("countin", "Count-In", {"OFF", "AUTO", "1 BAR", "2 BARS"}, 2));
+        addParam(choiceParam("stretch", "Stretch", std::vector<std::string>(stretch::names(), stretch::names() + stretch::kChoices), 0));
+        addParam(hidden(button("pick31", "Pick 31")));
+        addParam(hidden(choiceParam("pickstate31", "Pick State 31", {"unused", "used", "chosen"}, 0)));
+        addParam(boolParam("padsound", "Pad Sound", false));
+        addParam(hidden(button("rec", "Record")));
+        addParam(hidden(button("recplay", "Record Play")));
+        addParam(hidden(button("recundo", "Record Undo")));
+        addParam(choiceParam("recinput", "Input", {"STEREO", "LEFT", "RIGHT", "MONO"}, 0));
+        addParam(choiceParam("recbegin", "Starts", {"AT ONCE", "BY SOUND", "WITH BAR"}, 1));
+        addParam(hidden(choiceParam("recstate", "Record State", {"ready", "waiting", "recording", "ending", "saving"}, 0)));
+        addParam(hidden(boolParam("recplays", "Record Plays", false)));
+        addParam(hidden(choiceParam("recundostate", "Undo State", {"none", "undo", "redo"}, 0)));
+        addParam(hidden(intParam("recleft", "Meter Left", 0, kMeter, 0)));
+        addParam(hidden(intParam("recright", "Meter Right", 0, kMeter, 0)));
+        addParam(hidden(text("rectext", "Record Text")));
+        numbered("column", "Column", kColumns, [](const char* id, const char* name) { return intParam(id, name, 0, 47, 0); });
+        addParam(hidden(button("recmonitor", "Record Monitor")));
+        addParam(hidden(boolParam("recmonitorstate", "Monitor State", false)));
+        addParam(floatParam("recgain", "Gain", -36.0f, 36.0f, 0.0f, "", 0));
+        numbered("namekey", "Name Key", kNameKeys, button);
+        addParam(hidden(button("namespace", "Name Space")));
+        addParam(hidden(button("namedelete", "Name Delete")));
+        addParam(hidden(button("nameclear", "Name Clear")));
+        addParam(hidden(button("nameold", "Name Old")));
+        addParam(hidden(text("nametext", "Name Text")));
+        addParam(hidden(text("patnametext", "Pattern Name Text")));
         for (int i = 0; i < kLfos; ++i) lfo_[i] = firstLfo(i);
 
         for (int i = 0; i < kSlots; ++i) slot_[i] = layout[i];
@@ -349,11 +383,16 @@ public:
         quit_.store(true);
         if (worker_.joinable()) worker_.join();
         if (loader_.joinable()) loader_.join();
+        if (stretcher_.joinable()) stretcher_.join();
+        if (Order* o = order_.load()) delete o->copy.sound;   // made, but never taken
+        for (Copy& c : copy_) delete c.sound;
+        for (Sound* s : old_) delete s;
         for (int t = 0; t < kTracks; ++t) { delete sound_[t]; delete pending_[t].load(); delete trial_[t]; delete pendingTrial_[t].load(); }
         delete preview_; delete pendingPreview_.load();
         for (auto& p : pat_) delete p.load();
         for (auto& o : oldPatterns_) delete o.first;
         emptyBin();
+        delete take_.load();
     }
 
     void prepare(double sr, int) override
@@ -364,6 +403,7 @@ public:
         {
             worker_ = std::thread([this] { workerLoop(); });
             loader_ = std::thread([this] { loaderLoop(); });
+            stretcher_ = std::thread([this] { stretchLoop(); });
         }
     }
 
@@ -371,11 +411,14 @@ public:
     {
         if (!applyState() && held_.load() != 0) { held_ = 0; showView(); }
         for (int k = 0; k <= kLocks; ++k) shown_[k] = getNormalised(knob(k));
-        for (int i = 0; i < kSlots; ++i) { slotSeen_[i] = getNormalised(slotAt(i)); slotAt_[i] = -1000000; }
+        for (int i = 0; i < kSlots; ++i) { slotSeen_[i] = slotHost_[i] = getNormalised(slotAt(i)); slotAt_[i] = -1000000; }
         for (int s = 0; s < kSteps; ++s) wasOn_[s] = getBool(kStep1 + s);
         for (Voice& v : voices_) v.active = false;
+        if (recState_ != rSaving) recState_ = rReady;
         dropRolls();
         stopClock();
+        recGain_ = std::pow(10.0f, get(kRecGain) * 0.05f);
+        recFall_ = (float)std::exp(-1.0 / (0.25 * sr_));
         vol_ = get(kVolume) * 0.01f;
         for (int t = 0; t < kTracks; ++t) smooth_[t] = levelOf(t);
     }
@@ -402,15 +445,18 @@ public:
         for (int e = 0; e < ctx.numMidiEvents; ++e) handlePad(ctx.midi[e]);
 
         const mpc::Transport& t = ctx.transport;
+        if (t.tempoValid && t.bpm > 0) bpm_.store((float)t.bpm, std::memory_order_relaxed);
         int done = 0;
-        if (t.playing && t.ppqValid && t.bpm > 0)
+        bool plays = false;
+        if (t.playing && t.ppqValid && t.bpm > 0 && !countingIn(t, n / ctx.sampleRate))
         {
+            plays = true;
             const double inc = t.bpm / 60.0 / ctx.sampleRate;
             const double p0 = t.ppqPos, p1 = p0 + n * inc;
             if (expected_ >= 0.0 && std::fabs(p0 - expected_) > 0.02) jumped_ = true;   // the MPC's sequence looped or was moved
             expected_ = p1;
             stepFrames_ = 0.25 / inc;
-            audition_ = 0;
+            if (const uint32_t a = audition_.exchange(0, std::memory_order_relaxed); a && running_) cue(a);
             running_ = true;
             // A 16th has 24 ticks, so that the steps of slower and faster drums and the points halfway between them fall on ticks.
             // The small tolerance catches a tick that rounding put just before the block.
@@ -430,16 +476,18 @@ public:
         }
         else
         {
+            if (!t.playing) countingIn(t, n / ctx.sampleRate);
             if (run_ >= 0) { dropRolls(); endNotes(); }
             stopClock();
             running_ = false;
             const uint32_t a = audition_.exchange(0, std::memory_order_relaxed);
+            if (a) endPlay();
             for (int tr = 0; tr < kTracks; ++tr) if (a & (1u << tr)) { rolls_[tr] = Roll(); hitOf(tr, (const Step*)nullptr, rolls_[tr].hit, time_); hitAt_[tr] = time_; ++hitNo_[tr]; startVoice(tr, rolls_[tr].hit, 100.0f, 0.0); playNote(tr, rolls_[tr].hit, 100.0f, 0.25 * sr_); }
         }
         renderTo(ctx, done, n);
+        record(ctx, plays);
         countNotes(n);
         midi_.blockDone(blockAt_);
-        testSends(ctx);
         bus_.publish((uint32_t)n);
         clock_ += n; time_ += n / stepFrames_;
 
@@ -456,12 +504,24 @@ public:
         blocks_.fetch_add(1);
     }
 
+    // The MPC says "playing" while it still counts in. Steg waits until the recording really begins.
+    bool countingIn(const mpc::Transport& t, double seconds)
+    {
+        const int set = getInt(kCountIn);
+        const double bar = t.timeSigNumerator > 0 && t.timeSigDenominator > 0 ? 4.0 * t.timeSigNumerator / t.timeSigDenominator : 4.0;
+        // AUTO: a recording that starts right on a bar has no count-in; one that starts elsewhere is counting.
+        if (t.playing && !wasPlaying_) autoBars_ = std::fabs(t.ppqPos - t.barStartPpq) < 0.01 ? 0 : 1;
+        wasPlaying_ = t.playing;
+        return countIn_.waits({t.playing, t.recording, t.ppqPos, t.barStartPpq, bar, seconds * t.bpm / 60.0, set == 1 ? autoBars_ : std::max(0, set - 1), false});
+    }
+
     // ------------------------------------------------------------------------------------------------ project state
     void saveExtraState(std::vector<uint8_t>& out) override
     {
         std::lock_guard<std::mutex> g(stateM_);
         if (statePending_) { out = lastBlob_; return; }   // loaded, but the audio thread has not taken it yet
-        out.push_back(8);
+        const int locksKept = stretchUsed() ? (int)kLocks : 25;   // only a project with Stretch needs version 9; all others still open in 1.0.6
+        out.push_back(locksKept == kLocks ? 9 : 8);
         auto raw = [&out](const void* p, size_t n) { const uint8_t* b = static_cast<const uint8_t*>(p); out.insert(out.end(), b, b + n); };
         auto i32 = [&raw](int32_t v) { raw(&v, 4); };
         auto f32 = [&raw](float v) { raw(&v, 4); };
@@ -479,7 +539,7 @@ public:
                 const bool shown = t == track_ && held_ == 0;   // the knobs are the newest values of the shown track
                 f32(shown ? get(kLevel) : levelOf(t) * 100.0f);
                 i32(shown ? getInt(kVel) : baseVel_[t].load());
-                for (int k = 0; k < kLocks; ++k) f32(shown ? getNormalised(lockParam(k)) : base_[t][k].load());
+                for (int k = 0; k < locksKept; ++k) f32(shown ? getNormalised(lockParam(k)) : base_[t][k].load());
             }
         }
         const size_t countAt = out.size();
@@ -492,7 +552,7 @@ public:
             const uint16_t at = (uint16_t)i;
             raw(&at, 2);
             out.push_back(s.vel);
-            const uint32_t locks = s.locks;
+            const uint32_t locks = s.locks & ((1u << locksKept) - 1);
             raw(&locks, 4);
             for (int k = 0; k < kLocks; ++k) if (locks & (1u << k)) { const uint16_t v = s.v[k]; raw(&v, 2); }
             ++count;
@@ -514,8 +574,9 @@ public:
             i32((int32_t)p->steps.size());
             for (const SavedStep& s : p->steps)
             {
-                raw(&s.at, 2); out.push_back(s.vel); raw(&s.locks, 4);
-                for (int k = 0; k < kLocks; ++k) if (s.locks & (1u << k)) raw(&s.v[k], 2);
+                const uint32_t locks = s.locks & ((1u << locksKept) - 1);
+                raw(&s.at, 2); out.push_back(s.vel); raw(&locks, 4);
+                for (int k = 0; k < kLocks; ++k) if (locks & (1u << k)) raw(&s.v[k], 2);
             }
         }
         const int parts = partCount_;
@@ -525,14 +586,27 @@ public:
         for (const auto& x : lfo_) i32((int32_t)x.load());
         const int mods = modCount_;
         i32(mods);
-        for (int i = 0; i < mods; ++i) i32((int32_t)mod_[i].load());
+        for (int i = 0; i < mods; ++i) { Mod m = unpackMod(mod_[i]); m.offset = 0; i32((int32_t)pack4(m)); }   // as before 1.0.7, the offsets are at the end
         uint32_t loops[2] = {};   // new in 0.9.0. At the end, so that 0.8.0 can open the project and only leaves the loops out
         for (int i = 0; i < parts; ++i) loops[i / 32] |= (uint32_t)(part_[i] >> 31 & 1) << (i % 32);
         for (uint32_t l : loops) i32((int32_t)l);
         // New in 1.0.2, at the end for the same reason: speed and swing of the drums, of the patterns, and the swing of the parts.
         for (int t = 0; t < kTracks; ++t) i32(speed_[t] | swing_[t] << 8);
         for (const auto& q : pat_) if (const Pattern* p = q.load()) for (int t = 0; t < kTracks; ++t) i32(p->speed[t] | p->swing[t] << 8);
-        for (int i = 0; i < parts; ++i) i32(unpackPart(part_[i]).swing);
+        for (int i = 0; i < parts; ++i) { const Part p = unpackPart(part_[i]); i32((int32_t)((uint32_t)p.swing | p.solos << 8)); }
+        for (int i = 0; i < mods; ++i) i32(unpackMod(mod_[i]).offset);   // new in 1.0.7
+        for (int i = 0; i < kPatterns; ++i) if (pat_[i].load()) for (const auto& w : patName_[i]) { const uint64_t v = w; raw(&v, 8); }   // new in 1.0.10
+    }
+
+    bool stretchUsed()
+    {
+        const uint32_t bit = 1u << lStretch;
+        if (held_ == 0 && getInt(kStretch) != 0) return true;
+        for (int t = 0; t < kTracks; ++t) if (base_[t][lStretch].load() > 0.0f) return true;
+        for (int i = 0; i < kTracks * kBarMax * kSteps; ++i) if (steps_[(size_t)i].on && steps_[(size_t)i].locks & bit) return true;
+        std::lock_guard<std::mutex> l(songM_);
+        for (const auto& q : pat_) if (const Pattern* p = q.load()) for (const SavedStep& x : p->steps) if (x.locks & bit) return true;
+        return false;
     }
 
     void loadExtraState(const uint8_t* d, size_t n) override
@@ -549,6 +623,7 @@ public:
         {
             std::lock_guard<std::mutex> l(sourceM_);
             for (int t = 0; t < kTracks; ++t) { source_[t] = sourcesIn_[t]; missing_[t] = false; }
+            undo_.track = -1;
         }
         addJob({Job::Reload, 0, {}});
     }
@@ -562,6 +637,7 @@ public:
         {
             // Units are part of the text: the MPC does not add a unit label itself.
             case kVolume: case kLevel: case kSend1: case kSend2: case kSend3: case kReso: case kStart: case kProb: case kEnd: pct(); break;
+            case kRecGain: std::snprintf(b, sizeof b, std::fabs(plain) < 0.5f ? "0 dB" : "%+.0f dB", plain); break;
             case kDrive: if (plain < 0.5f) std::snprintf(b, sizeof b, "OFF"); else pct(); break;
             case kFEnv: if (std::fabs(plain) < 0.5f) std::snprintf(b, sizeof b, "OFF"); else std::snprintf(b, sizeof b, "%+.0f %%", plain); break;
             case kFDecay: std::snprintf(b, sizeof b, "%.0f ms", plain); break;
@@ -570,9 +646,9 @@ public:
             case kRatchet: if (plain < 1.5f) std::snprintf(b, sizeof b, "OFF"); else std::snprintf(b, sizeof b, "%.0f HITS", plain); break;
             case kRamp: if (std::fabs(plain) < 0.5f) std::snprintf(b, sizeof b, "FLAT"); else std::snprintf(b, sizeof b, "%s %.0f %%", plain > 0 ? "UP" : "DOWN", std::fabs(plain)); break;
             case kLfoPhase: std::snprintf(b, sizeof b, "%.0f\xC2\xB0", plain); break;
-            case kModTrack: out = modCount_ == 0 ? "-" : drumName((int)std::lround(plain), 9); return true;
-            case kModLfo: case kModGoal: if (modCount_ != 0) return false; out = "-"; return true;
-            case kModDepth: if (modCount_ == 0) { out = "-"; return true; } std::snprintf(b, sizeof b, "%+.0f %%", plain); break;
+            case kModTrack: out = modSel_ < 0 ? "-" : drumName((int)std::lround(plain), 9); return true;
+            case kModLfo: case kModGoal: if (modSel_ >= 0) return false; out = "-"; return true;
+            case kModDepth: case kModOffset: if (modSel_ < 0) { out = "-"; return true; } std::snprintf(b, sizeof b, "%+.0f %%", plain); break;
             case kMicro: if (std::fabs(plain) < 0.5f) std::snprintf(b, sizeof b, "ON GRID"); else std::snprintf(b, sizeof b, "%s %.0f %%", plain < 0 ? "EARLY" : "LATE", std::fabs(plain)); break;
             case kTune: std::snprintf(b, sizeof b, "%+.1f st", plain); break;
             case kAttack: if (plain < 1.02f) std::snprintf(b, sizeof b, "OFF"); else std::snprintf(b, sizeof b, plain < 10.0f ? "%.1f ms" : "%.0f ms", plain); break;
@@ -594,6 +670,9 @@ public:
             case kSwing: pct(); break;
             case kPartSwing: std::snprintf(b, sizeof b, partCount_ == 0 ? "-" : plain < kNoSwing - 0.5f ? "PATTERN" : "%.0f %%", plain); break;
             case kNoteInfo: if (lastNote_ < 0) out = "-"; else out = "CHANNEL " + std::to_string(lastChannel_ + 1) + ",  NOTE " + std::to_string(lastNote_); return true;
+            case kPatNameText: patNameSeenAt_.store(nowMs()); seenAt_.store(nowMs()); out = patternNameText(); return true;   // the same for RENAME
+            case kNameText: nameSeenAt_.store(nowMs()); seenAt_.store(nowMs()); out = nameText(); return true;   // asked for only while NAME is on the screen
+            case kRecText: recSeenAt_.store(nowMs()); seenAt_.store(nowMs()); out = recText(); return true;   // asked for only while RECORD is on the screen
             case kLightInfo: out = lights_.status(); return true;
             case kSendInfo: out = sendText(); return true;
             case kMidiInfo: out = midiText(); return true;
@@ -633,7 +712,7 @@ public:
                 else if (index >= kPatText1 && index < kPatState1)
                 {
                     const int i = (index - kPatText1) % kSongRows, p = patternAt(patTop_ + i);
-                    out = p < 0 ? " " : index < kPatInfo1 ? "PATTERN " + std::to_string(p + 1) : speedText(patSpeed_[p]) + bars(patBars_[p]);
+                    out = p < 0 ? " " : index < kPatInfo1 ? patternName(p) : speedText(patSpeed_[p]) + bars(patBars_[p]);
                     return true;
                 }
                 else if (index >= kPartText1 && index < kPartState1)
@@ -641,8 +720,8 @@ public:
                     const int i = partTop_ + (index - kPartText1) % kSongRows;
                     if (i >= partCount_) { out = " "; return true; }
                     const Part p = unpackPart(part_[i]);
-                    if (index < kPartInfo1) out = std::to_string(i + 1) + "   PATTERN " + std::to_string(p.pattern + 1);
-                    else { const int m = __builtin_popcount(p.mutes); out = (m ? std::to_string(m) + " MUTED     " : std::string()) + (p.swing ? "SWING " + std::to_string(p.swing) + " %     " : "") + bars(p.bars); }
+                    if (index < kPartInfo1) out = std::to_string(i + 1) + "   " + patternName(p.pattern);
+                    else { const int m = __builtin_popcount(p.mutes); out = (p.solos ? std::to_string(__builtin_popcount(p.solos)) + " SOLO     " : m ? std::to_string(m) + " MUTED     " : std::string()) + (p.swing ? "SWING " + std::to_string(p.swing) + " %     " : "") + bars(p.bars); }
                     return true;
                 }
                 else if (index >= kDrumText1 && index < kDrumText1 + kTracks) { const int g = choke_[index - kDrumText1]; out = g > 0 ? "GROUP " + std::to_string(g) : " "; return true; }
@@ -674,6 +753,8 @@ private:
         const Sound* snd = nullptr;
         int track = 0;
         double pos = 0.0, inc = 1.0, stopPos = 0.0;
+        float ending = -1;                         // the fade at its end, for each frame
+        float placeFrom = 0, placeTo = 1;          // which part of the drum's sample snd is
         long long stopAt = -1;                     // frames left until the set length is over, -1 = rings out
         float attack = 1, attackStep = 0, env = 1, envMul = 1, fade = 1, fadeStep = 0, gl = 0, gr = 0, send[SendBus::kSends] = {};
         float plain[kLocks] = {}, still[kLocks] = {}, amp = 0;       // as in Hit, and the loudness that comes from the velocity
@@ -725,13 +806,39 @@ private:
             return v == -2 ? (int)kNormal : v;
         }
     };
-    struct Part { int pattern, bars; uint32_t mutes; bool loop = false; int swing = 0; };        // one line of the song
-    static uint64_t packPart(const Part& p) { return (uint64_t)p.swing << 32 | (p.loop ? 1u << 31 : 0u) | (uint32_t)p.pattern << 24 | (uint32_t)p.bars << 16 | (p.mutes & 0xFFFFu); }
-    static Part unpackPart(uint64_t v) { return {(int)(v >> 24 & 0x7F), (int)(v >> 16 & 0xFF), (uint32_t)(v & 0xFFFFu), (v >> 31 & 1) != 0, (int)(v >> 32 & 0x7F)}; }
+    struct Part   // one line of the song
+    {
+        int pattern, bars; uint32_t mutes; bool loop = false; int swing = 0; uint32_t solos = 0;
+        uint32_t silent() const { return solos ? ~solos & 0xFFFFu : mutes; }   // the drums that don't play in it
+    };
+    static int muteLook(const Part& p, int t) { return p.solos >> t & 1 ? 3 : p.mutes >> t & 1 ? 2 : p.solos ? 4 : 1; }   // the frame of its key on SONG; 4: plays not, as another is solo
+    static uint64_t packPart(const Part& p) { return (uint64_t)(p.solos & 0xFFFFu) << 40 | (uint64_t)p.swing << 32 | (p.loop ? 1u << 31 : 0u) | (uint32_t)p.pattern << 24 | (uint32_t)p.bars << 16 | (p.mutes & 0xFFFFu); }
+    static Part unpackPart(uint64_t v) { return {(int)(v >> 24 & 0x7F), (int)(v >> 16 & 0xFF), (uint32_t)(v & 0xFFFFu), (v >> 31 & 1) != 0, (int)(v >> 32 & 0x7F), (uint32_t)(v >> 40 & 0xFFFFu)}; }
     std::string speedText(int v) const { return v == kNormal ? "" : (v < 0 ? std::string("MIXED") : param(kSpeed).choices[(size_t)v]) + "   "; }
     static std::string bars(int n) { return std::to_string(n) + (n == 1 ? " BAR" : " BARS"); }
+    // The user's names of the patterns, empty = "PATTERN 1". Numbers, so that no thread has to wait for another one.
+    static constexpr int kNameWords = 3;
+    using PatternName = std::array<uint64_t, kNameWords>;
+    std::string givenName(int p) const
+    {
+        char b[8 * kNameWords + 1] = {};
+        for (int i = 0; i < kNameWords; ++i) { const uint64_t v = patName_[p][i]; std::memcpy(b + 8 * i, &v, 8); }
+        return b;
+    }
+    void giveName(int p, const std::string& name)
+    {
+        PatternName w{};
+        std::memcpy(w.data(), name.data(), std::min(name.size(), (size_t)kPatNameMax));
+        for (int i = 0; i < kNameWords; ++i) patName_[p][i] = w[(size_t)i];
+    }
+    std::string patternName(int p) const
+    {
+        const std::string n = p >= 0 ? givenName(p) : std::string();
+        return n.empty() ? "PATTERN " + std::to_string(p + 1) : n;
+    }
     struct State
     {
+        PatternName name[kPatterns] = {};
         bool old = false;                          // saved by version 0.1: one kick, one bar
         int track = 0, bar = 0, common = kSteps, own = 0, restart = 0, len[kTracks] = {}, note[kSteps], mix[kTracks] = {}, choke[kTracks] = {};
         float base[kTracks][kLocks]; int vel[kTracks];
@@ -746,7 +853,7 @@ private:
         int speed[kTracks], swing[kTracks];
         State() { std::fill(speed, speed + kTracks, (int)kNormal); std::fill(swing, swing + kTracks, (int)kNoSwing); for (int i = 0; i < kLfos; ++i) lfo[i] = firstLfo(i); }
     };
-    struct Job { enum Type { Open, Up, PageUp, PageDown, Row, Reload, Move, Load, Again, Quiet } type; int arg; std::string path; };
+    struct Job { enum Type { Open, Up, PageUp, PageDown, Row, Reload, Move, Load, Again, Quiet, Undo, Rename } type; int arg; std::string path; };
 
     static mpc::Param hidden(mpc::Param p) { p.automatable = false; return p; }
     static double nowMs()
@@ -880,24 +987,24 @@ private:
     static int target(int a)
     {
         static const int p[kTargets] = {-1, kBar, kTune, kAttack, kDecay, kVel, kSend1, kSend2, kSend3, kLength, kRatchet, kRamp, kStart, kLevel, kPan,
-                                        kCutoff, kReso, kProb, kCond, kFType, kFEnv, kFDecay, kDrive, kBits, kRate, kEnd, kReverse, kMicro, kSpeed, kSwing};
+                                        kCutoff, kReso, kProb, kCond, kFType, kFEnv, kFDecay, kDrive, kBits, kRate, kEnd, kReverse, kMicro, kSpeed, kSwing, kStretch};
         return p[a];
     }
     static const char* targetId(int a)
     {
         static const char* const p[kTargets] = {"", "bar", "tune", "attack", "decay", "vel", "send1", "send2", "send3", "length", "ratchet", "ramp", "start", "level", "pan",
-                                                "cutoff", "reso", "prob", "cond", "ftype", "fenv", "fdecay", "drive", "bits", "rate", "end", "reverse", "micro", "drumspeed", "swing"};
+                                                "cutoff", "reso", "prob", "cond", "ftype", "fenv", "fdecay", "drive", "bits", "rate", "end", "reverse", "micro", "drumspeed", "swing", "stretch"};
         return p[a];
     }
     static const char* targetName(int a)   // the same as in the list of parameters, but needed before that is there
     {
         static const char* const p[kTargets] = {"FREE", "Bar", "Tune", "Attack", "Decay", "Velocity", "Send 1", "Send 2", "Send 3", "Length", "Ratchets", "Ramp", "Start", "Volume", "Pan",
-                                                "Cutoff", "Reso", "Probability", "Condition", "Filter Type", "Filter Env", "Env Decay", "Drive", "Bits", "Sample Rate", "End", "Reverse", "Micro Timing", "Drum Speed", "Swing"};
+                                                "Cutoff", "Reso", "Probability", "Condition", "Filter Type", "Filter Env", "Env Decay", "Drive", "Bits", "Sample Rate", "End", "Reverse", "Micro Timing", "Drum Speed", "Swing", "Stretch"};
         return p[a];
     }
     static void factoryLayout(int (&l)[kSlots])
     {
-        static const int f[kSlots] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 27, 0, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 13, 14};
+        static const int f[kSlots] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 27, 30, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 13, 14};
         std::copy(f, f + kSlots, l);
     }
     static int stepsOf(const mpc::Param& p)
@@ -920,9 +1027,12 @@ private:
         const bool choosing = layoutPage();
         for (int i = 0; i < kSlots; ++i)
         {
-            const float v = getNormalised(slotAt(i)), d = v - slotSeen_[i];
+            const float v = getNormalised(slotAt(i));
+            float d = v - slotSeen_[i];
             if (std::fabs(d) <= 1e-5f) continue;
-            slotSeen_[i] = v;
+            // After the plugin has moved the knob, the MPC can still count from where it was (see Encoder): the smaller movement is the real one.
+            if (target(slot_[i]) == kBar && std::fabs(slotSeen_[i] - slotHost_[i]) > 0.1f && std::fabs(v - slotHost_[i]) < std::fabs(d)) d = v - slotHost_[i];
+            slotSeen_[i] = slotHost_[i] = v;
             const bool again = clock_ - slotAt_[i] < (long long)(0.7 * sr_);
             slotAt_[i] = clock_;
             if (choosing) { choosePlace(i % kPlaces); continue; }   // LAYOUT: turning a Q-Link chooses it
@@ -946,6 +1056,10 @@ private:
             if (moves != 0) showN(target(a), to);
             if (moves != 0 && std::fabs(slotMoved_[i]) < 0.1f * turn) slotMoved_[i] = 0.0f;   // the way back takes as many clicks
             slotWrote_[i] = slotPlace(a);
+            if (!bar) continue;
+            // The knob comes to its end long before the last bar. It would stand still there until it rests, so it goes back to the middle.
+            const float below = (float)(getInt(kBar) - 1) * kBarTurn + slotMoved_[i], above = (float)(kBarMax - getInt(kBar)) * kBarTurn - slotMoved_[i];
+            if ((v < 0.15f && v < below - 0.004f) || (v > 0.85f && 1.0f - v < above - 0.004f)) { showN(slotAt(i), 0.5f); slotSeen_[i] = getNormalised(slotAt(i)); }
         }
     }
     void rememberTargets()
@@ -962,7 +1076,10 @@ private:
             // Another parameter with the same value: a change too small to notice makes the MPC read the text again.
             if (slotWrote_[i] < 0.0f && std::fabs(getNormalised(slotAt(i)) - want) <= 1e-6f) want += want > 0.5f ? -4e-6f : 4e-6f;
             if (want == slotWrote_[i] && clock_ - slotAt_[i] < (long long)(0.7 * sr_)) continue;
+            const bool chosen = slotWrote_[i] < 0.0f;
             slotWrote_[i] = want;
+            // The Bar's knob only moves far or not at all: after a small move, it would not be clear from where the MPC counts on.
+            if (const float is = getNormalised(slotAt(i)); !chosen && target(a) == kBar && std::fabs(is - want) <= 0.1f && is != want) want = is + (is > 0.5f ? -4e-6f : 4e-6f);
             if (std::fabs(getNormalised(slotAt(i)) - want) > 1e-6f) showN(slotAt(i), want);
             slotSeen_[i] = getNormalised(slotAt(i));
         }
@@ -1024,7 +1141,7 @@ private:
     }
     void stopDrum(int t)   // what still sounds, its ratchets and its MIDI note
     {
-        for (Voice& v : voices_) if (v.active && v.track == t) fadeOut(v);
+        for (int i = 0; i < kTracks * 2; ++i) if (Voice& v = voices_[i]; v.active && v.track == t) fadeOut(v);
         rolls_[t].left = 0; waits_[t * 2].on = waits_[t * 2 + 1].on = false;
         endNote(t, frame_);
     }
@@ -1108,9 +1225,16 @@ private:
         }
         choosePart(partSel_);
     }
-    void toggleMute(int t)
+    void toggleMute(int t)   // on, muted, solo, on
     {
-        if (partSel_ >= 0) { part_[partSel_] = part_[partSel_] ^ 1u << t; songView(); }
+        if (partSel_ < 0) return;
+        Part p = unpackPart(part_[partSel_]);
+        const uint32_t bit = 1u << t;
+        if (p.solos & bit) p.solos &= ~bit;
+        else if (p.mutes & bit) { p.mutes &= ~bit; p.solos |= bit; }
+        else p.mutes |= bit;
+        part_[partSel_] = packPart(p);
+        songView();
     }
     void addPart()   // behind the chosen one, so that several taps build the song from top to bottom
     {
@@ -1231,7 +1355,7 @@ private:
         const Spot s = spotAt(run);
         if (ticks % kTicks == 0)
         {
-            if (s.part != playPart_) { for (int t = 0; t < kTracks; ++t) if (s.what.mutes >> t & 1) rolls_[t].left = 0; }
+            if (s.part != playPart_) { for (int t = 0; t < kTracks; ++t) if (s.what.silent() >> t & 1) rolls_[t].left = 0; }
             songRun_ = run; songAt_ = s.part; songStep_ = s.step; songBeat_ = (int)(s.step / 4 & 1);
             playPart_ = s.part; playPartBar_ = (int)(s.step / kSteps) + 1;
         }
@@ -1248,7 +1372,7 @@ private:
         for (int t = 0; t < kTracks; ++t)
         {
             const int size = ticksOf(p->speed[t]);
-            if ((early >= 0 && p->speed[t] != early) || at % size != 0 || (s.what.mutes >> t & 1) || !heard(t)) continue;
+            if ((early >= 0 && p->speed[t] != early) || at % size != 0 || (s.what.silent() >> t & 1) || !heard(t)) continue;
             const Place w = place(at, p->len[t], p->own ? p->restart : 0, size);
             if (const SavedStep* st = p->at(t, w.at)) hit(t, st, w.pass, ticks, early >= 0, size, w.off ? s.what.swing ? s.what.swing : p->swing[t] : (int)kNoSwing);
         }
@@ -1397,7 +1521,7 @@ private:
     {
         t = mpc::clamp(t, 0, kTracks - 1);
         if (t == track_) return;
-        audition_.fetch_or(1u << t, std::memory_order_relaxed);   // heard only while the MPC is stopped
+        audition_.fetch_or(1u << t, std::memory_order_relaxed);
         select(t, bar_);
     }
     void readSelection()   // the Bar knob, the main encoder and the drum list
@@ -1466,6 +1590,18 @@ private:
         {
             edited_ &= ~bit; fresh_ &= ~bit;
             if (!cur(s).on) { setStep(s, true, getBool(kFullVel) ? 127 : ev.velocity()); fresh_ |= bit; }
+            if (getBool(kPadSound))   // as if it was played live: with the velocity of the hit, and with the locks of the step
+            {
+                Hit h;
+                hitOf(track_, &cur(s), h, time_);
+                const float vel = getBool(kFullVel) ? 127.0f : (float)std::max(1, (int)ev.velocity());
+                const double len = lengthInSteps((int)std::lround(h.v[lLength])) * stepFrames_;
+                hitAt_[track_] = time_; ++hitNo_[track_];
+                choke(track_);
+                startVoice(track_, h, vel, len);
+                playNote(track_, h, vel, len > 0 ? len : stepFrames_);
+                padHit_ = bar_ * kSteps + s; padHitAt_ = clock_; padDrum_ = track_;
+            }
             pressedAt_[s] = clock_;
             held_ = held_ | bit;
             focus_ = s;
@@ -1483,6 +1619,8 @@ private:
             focus_ = f; showKnobs(&cur(f));
         }
     }
+    // Who plays the pads in time hits them just before their step comes. It must not sound twice then.
+    bool playedByHand(int t, int at) const { return at == padHit_ && t == padDrum_ && (double)(clock_ - padHitAt_) < 0.1 * sr_; }
     void copyTap(int s)
     {
         if (!copyReady_)
@@ -1522,7 +1660,7 @@ private:
     {
         for (int t = 0; t < kTracks; ++t)
             if (pending_[t].load(std::memory_order_relaxed) && binHasRoom())
-                if (Sound* s = pending_[t].exchange(nullptr, std::memory_order_acq_rel)) { retire(sound_[t]); sound_[t] = s; }
+                if (Sound* s = pending_[t].exchange(nullptr, std::memory_order_acq_rel)) { seen_[t].store(nullptr); retire(sound_[t]); sound_[t] = s; }   // in this order: see stretchLoop()
         if (dropTrial_.load(std::memory_order_acquire))
         {
             for (int t = 0; t < kTracks; ++t) if (trial_[t] && binHasRoom()) { retire(trial_[t]); trial_[t] = nullptr; }
@@ -1535,8 +1673,66 @@ private:
                 if (Sound* s = pendingTrial_[t].exchange(nullptr, std::memory_order_acq_rel)) { retire(trial_[t]); trial_[t] = s; }
         if (pendingPreview_.load(std::memory_order_relaxed) && binHasRoom())
             if (Sound* s = pendingPreview_.exchange(nullptr, std::memory_order_acq_rel)) { retire(preview_); preview_ = s; previewPos_ = 0.0; }
+        takeCopies();
     }
-    void fadeOut(Voice& v) { if (v.active && v.fadeStep == 0.0f) v.fadeStep = -1.0f / (0.003f * (float)sr_); }   // 3 ms, no click
+    // ---- Stretch. The stretch thread decides what is in copy_ and hands over one copy at a time; the audio thread puts it in its
+    // place. A copy that still sounds may ring out (old_), then the loader deletes it like all sounds.
+    static constexpr float kDuck = 0.35f;   // about 9 dB quieter
+    static constexpr int kCopies = 48, kOld = 12;
+    struct Copy { stretch::Key key; Sound* sound = nullptr; };
+    struct Order { int slot; Copy copy; };
+    int stretchOf(float n) const { return (int)std::lround(param(kStretch).toPlain(n)); }
+    int tuneOf(float n, const Sound& s) const { return (int)std::lround((param(kTune).toPlain(n) + s.tune) * 100.0f); }
+    // What is stretched is the part between Start and End of the drum. A step that locks Start or End plays its place in that, so that
+    // a loop can be cut into slices that all keep its speed. A step with another Stretch than its drum stretches its own part.
+    // The numbers are 0..1, as they are stored.
+    stretch::Key keyOf(int t, const Sound& s, float stretchN, float tuneN, float startN, float endN, int tempo) const
+    {
+        auto cut = [&](float a, float b) { return cutOf(s, param(kStart).toPlain(a), param(kEnd).toPlain(b)); };
+        const int choice = stretchOf(stretchN);
+        Cut c = cut(startN, endN);
+        size_t whole = c.to - c.from;
+        if (choice == stretchOf(base_[t][lStretch]))
+            if (const Cut d = cut(base_[t][lStart], base_[t][lEnd]); d.to > d.from)
+            {
+                whole = d.to - d.from;
+                if (c.from >= d.from && c.to <= d.to) c = d;
+            }
+        return {s.id, choice, tuneOf(tuneN, s), tempo, c.from, c.to, whole};
+    }
+    const Copy* stretched(const stretch::Key& k, bool other) const   // the best copy that is there; other = also of another part
+    {
+        const Copy* best = nullptr;
+        int off = 1 << 30;
+        for (const Copy& c : copy_)
+            if (c.sound && c.key.sound == k.sound && c.key.choice == k.choice && (other || c.key.samePart(k)))
+                if (const int d = std::abs(c.key.tune - k.tune) + std::abs(c.key.tempo - k.tempo) + (c.key.samePart(k) ? 0 : 1 << 28); d < off) { off = d; best = &c; }
+        return best;
+    }
+    static int tempoOf(float bpm) { return (int)std::lround(bpm * 100.0f); }
+    void takeCopies()
+    {
+        for (int t = 0; t < kTracks; ++t) seen_[t].store(sound_[t], std::memory_order_seq_cst);
+        int room = -1;
+        for (int i = 0; i < kOld; ++i)
+        {
+            if (Sound* s = old_[i])
+            {
+                bool sounds = false;
+                for (const Voice& v : voices_) sounds = sounds || (v.active && v.snd == s);
+                if (!sounds && binHasRoom()) { retire(s); old_[i] = nullptr; }
+            }
+            if (!old_[i]) room = i;
+        }
+        Order* o = room < 0 ? nullptr : order_.exchange(nullptr, std::memory_order_acq_rel);
+        if (!o) return;
+        old_[room] = copy_[o->slot].sound;
+        copy_[o->slot] = o->copy;
+        orderDone_.store(o, std::memory_order_release);
+    }
+    static constexpr double kSoft = 0.010;   // seconds: every sound ends with this fade, and begins with it where Start cuts into the sample
+    void fadeOut(Voice& v, float step) { if (v.active && v.fadeStep == 0.0f) v.fadeStep = step; }
+    void fadeOut(Voice& v) { fadeOut(v, -1.0f / (0.003f * (float)sr_)); }   // 3 ms: another hit takes its place
 
     float levelOf(int t) const { return param(kLevel).toPlain(base_[t][lLevel].load(std::memory_order_relaxed)) * 0.01f; }
     template <typename S> void hitOf(int t, const S* s, Hit& h, double when) const   // when: in steps, for the LFOs
@@ -1596,7 +1792,7 @@ private:
             const long long due = ticks + over;
             const Place w = place(due, t);
             const Step& st = step(t, 0, w.at);
-            if (st.on && heard(t)) hit(t, &st, w.pass - place(first_ * kTicks, t).pass, due, ahead, size, w.off ? swing_[t].load() : (int)kNoSwing);
+            if (st.on && heard(t) && !playedByHand(t, w.at)) hit(t, &st, w.pass - place(first_ * kTicks, t).pass, due, ahead, size, w.off ? swing_[t].load() : (int)kNoSwing);
         }
     }
     // Plays a step, if its condition and its probability say so. due: its place in ticks; size: how many ticks a step of this drum has.
@@ -1641,13 +1837,22 @@ private:
     // ------------------------------------------------------------------------------------------------ audio thread: LFOs
     // 8 LFOs for all drums, so that several things can move in the same time. A list of up to 32 connections says what each of
     // them moves: an LFO, a drum or all, a parameter, and how much. 100 % = the parameter's whole range, half of it on each side
-    // of its value; EXP FALL and EXP RISE only go to one side, like an envelope.
+    // of its value; EXP FALL and EXP RISE only go to one side, like an envelope. The offset moves the whole curve up or down: with an
+    // offset as large as the depth, a sine only goes to one side.
     struct Lfo { int wave, speed, restart, phase; };
-    struct Mod { int lfo, track, goal, depth; };               // track 0 = all; goal: see goal()
+    struct Mod { int lfo, track, goal, depth, offset = 0; };   // track 0 = all; goal: see goal(); offset: moves the zero line of the LFO
     static uint32_t pack4(const Lfo& l) { return (uint32_t)l.wave << 24 | (uint32_t)l.speed << 16 | (uint32_t)l.restart << 12 | (uint32_t)l.phase; }
-    static uint32_t pack4(const Mod& m) { return (uint32_t)m.lfo << 24 | (uint32_t)m.track << 16 | (uint32_t)m.goal << 8 | (uint32_t)(m.depth + 100); }
+    static uint32_t pack4(const Mod& m)   // the offset in the bits that LFO and drum leave free, so that a connection always changes as a whole
+    {
+        const uint32_t o = (uint32_t)m.offset & 0xFF;
+        return o >> 3 << 27 | (uint32_t)m.lfo << 24 | (o & 7) << 21 | (uint32_t)m.track << 16 | (uint32_t)m.goal << 8 | (uint32_t)(m.depth + 100);
+    }
     static Lfo unpackLfo(uint32_t v) { return {std::min((int)(v >> 24), kWaves - 1), std::min((int)(v >> 16 & 0xFF), 11), (int)(v >> 12 & 3), std::min((int)(v & 0xFFF), 359)}; }
-    static Mod unpackMod(uint32_t v) { return {std::min((int)(v >> 24), kLfos - 1), std::min((int)(v >> 16 & 0xFF), (int)kTracks), std::min((int)(v >> 8 & 0xFF), kGoals - 1), std::min((int)(v & 0xFF), 200) - 100}; }
+    static Mod unpackMod(uint32_t v)
+    {
+        return {(int)(v >> 24 & 7), std::min((int)(v >> 16 & 31), (int)kTracks), std::min((int)(v >> 8 & 0xFF), kGoals - 1), std::min((int)(v & 0xFF), 200) - 100,
+                mpc::clamp((int)(int8_t)(v >> 27 << 3 | (v >> 21 & 7)), -100, 100)};
+    }
     static uint32_t firstLfo(int i)   // one of each kind to begin with
     {
         static const Lfo l[kLfos] = {{0, 7, 0, 0}, {1, 8, 0, 0}, {2, 5, 0, 0}, {3, 5, 0, 0}, {4, 3, 0, 0}, {5, 1, 0, 0}, {6, 5, 3, 0}, {7, 7, 1, 0}};
@@ -1702,10 +1907,10 @@ private:
         for (int i = 0; i < n; ++i)
         {
             const Mod m = unpackMod(mod_[i].load(std::memory_order_relaxed));
-            if (m.depth == 0 || (m.track != 0 && m.track != t + 1)) continue;
+            if ((m.depth == 0 && m.offset == 0) || (m.track != 0 && m.track != t + 1)) continue;
             const int k = goal(m.goal);
             if (!fresh && (k == kLocks || !(kFlowing >> k & 1))) continue;
-            by[k] += (float)m.depth * 0.005f * lfoAt(m.lfo, t, when, fresh);
+            by[k] += (float)m.depth * 0.005f * lfoAt(m.lfo, t, when, fresh) + (float)m.offset * 0.005f;
             moved |= 1u << k;
         }
         return moved;
@@ -1717,6 +1922,7 @@ private:
         const int v[4] = {l.wave, l.speed, l.restart, l.phase};
         for (int k = 0; k < 4; ++k) { if (getInt(kLfoWave + k) != v[k]) show(kLfoWave + k, (float)v[k]); lfoKnob_[k] = v[k]; }
     }
+    static int modParam(int k) { return k == 4 ? kModOffset : kModLfo + k; }
     void chooseMod(int i)
     {
         const int n = modCount_;
@@ -1724,22 +1930,49 @@ private:
         int top = modTop_;
         if (modSel_ >= 0) top = mpc::clamp(top, modSel_ - kModRows + 1, modSel_.load());
         modTop_ = mpc::clamp(top, 0, std::max(0, n - 1));
-        const Mod m = n == 0 ? Mod{lfoSel_, 0, 0, 0} : unpackMod(mod_[modSel_]);
-        const int v[4] = {m.lfo + 1, m.track, m.goal, m.depth};
-        for (int k = 0; k < 4; ++k) { if (std::lround(get(kModLfo + k)) != v[k]) show(kModLfo + k, (float)v[k]); modKnob_[k] = v[k]; }
+        const Mod m = n == 0 ? Mod{lfoSel_, track_ + 1, 0, 0} : unpackMod(mod_[modSel_]);
+        showMod(m);
         chooseLfo(m.lfo);
+    }
+    void chooseLfoAndMod(int lfo)   // with what it moves: the knobs below never belong to another LFO than the one that is shown
+    {
+        const int n = modCount_;
+        int found = -1;
+        for (int i = n - 1; i >= 0; --i)
+            if (const Mod m = unpackMod(mod_[i]); m.lfo == lfo && (found < 0 || m.track == track_ + 1 || unpackMod(mod_[found]).track != track_ + 1)) found = i;
+        if (found >= 0) { chooseMod(found); return; }
+        modSel_ = -1;
+        modTop_ = std::max(0, n - kModRows + 1);
+        showMod(Mod{lfo, track_ + 1, 0, 0});
+        chooseLfo(lfo);
+    }
+    void showMod(const Mod& m)
+    {
+        const int v[5] = {m.lfo + 1, m.track, m.goal, m.depth, m.offset};
+        for (int k = 0; k < 5; ++k) { if (std::lround(get(modParam(k))) != v[k]) show(modParam(k), (float)v[k]); modKnob_[k] = v[k]; }
     }
     void readLfos()
     {
-        for (int i = 0; i < kLfos; ++i) if (tapped(kLfoTap1 + i)) chooseLfo(i);
+        for (int i = 0; i < kLfos; ++i) if (tapped(kLfoTap1 + i)) chooseLfoAndMod(i);
         bool turned = false;
         for (int k = 0; k < 4; ++k) if (const int v = getInt(kLfoWave + k); v != lfoKnob_[k]) { lfoKnob_[k] = v; turned = true; }
         if (turned) lfo_[lfoSel_] = pack4(Lfo{lfoKnob_[0], lfoKnob_[1], lfoKnob_[2], lfoKnob_[3]});
         turned = false;
-        for (int k = 0; k < 4; ++k) if (const int v = (int)std::lround(get(kModLfo + k)); v != modKnob_[k]) { modKnob_[k] = v; turned = true; }
-        if (turned)
+        int knobs = 0;
+        for (int k = 0; k < 5; ++k) if (const int v = (int)std::lround(get(modParam(k))); v != modKnob_[k]) { modKnob_[k] = v; turned = true; knobs |= 1 << k; }
+        if (turned && modSel_ < 0)   // this LFO moves nothing yet: turning Drum, Parameter, Depth or Offset connects it
         {
-            if (modSel_ >= 0) mod_[modSel_] = pack4(Mod{modKnob_[0] - 1, modKnob_[1], modKnob_[2], modKnob_[3]});
+            if (const int n = modCount_; knobs != 1 && n < kMods)
+            {
+                mod_[n] = pack4(Mod{lfoSel_, modKnob_[1], modKnob_[2], knobs & 8 ? modKnob_[3] : 50, modKnob_[4]});
+                modCount_ = n + 1;
+                chooseMod(n);
+            }
+            else chooseLfoAndMod(modKnob_[0] - 1);
+        }
+        else if (turned)
+        {
+            if (modSel_ >= 0) mod_[modSel_] = pack4(Mod{modKnob_[0] - 1, modKnob_[1], modKnob_[2], modKnob_[3], modKnob_[4]});
             chooseMod(modSel_);
         }
         if (const int d = clicks(modEncoder_, kModWheel)) chooseMod(modSel_ + d);
@@ -1865,30 +2098,177 @@ private:
         const int g = groupOf(t);
         for (int u = 0; u < kTracks && g > 0; ++u) if (u != t && groupOf(u) == g) stopDrum(u);
     }
-    void startVoice(int t, const Hit& h, float vel, double frames)
+    // A drum that is chosen while Steg plays: heard on two voices of its own, so it cuts off nothing. The rest is quieter
+    // meanwhile. After 1.5 s it fades out, so that a long loop does not go on over the song.
+    void cue(uint32_t drums)
+    {
+        int t = 0;
+        while (!(drums >> t & 1)) ++t;
+        const Sound* snd = trial_[t] ? trial_[t] : sound_[t];
+        if (!snd || snd->l.empty()) return;
+        Hit h;
+        hitOf(t, (const Step*)nullptr, h, time_);
+        startVoice(t, h, 100.0f, 0.0, true);
+        cueLeft_ = (long long)(1.5 * sr_);
+        recPlays_ = false;
+    }
+
+    // ------------------------------------------------------------------------------------------------ audio thread: page RECORD
+    // REC writes what a Steg Send hands over into take_. When it ends, the loader saves it as a file and puts it on the drum.
+    void endPlay()   // PLAY on RECORD, and a drum that was chosen
+    {
+        for (Voice* v = voices_ + kTracks * 2; v != std::end(voices_); ++v) fadeOut(*v);
+        recPlays_ = false;
+    }
+    void readRecord(bool plays)
+    {
+        if (tapped(kRecPlay))
+        {
+            if (recPlays_) endPlay();
+            else if (recState_ == rReady)
+            {
+                cue(1u << track_);
+                cueLeft_ = 1LL << 40;   // to its end
+                recPlays_ = voices_[kTracks * 2].active || voices_[kTracks * 2 + 1].active;
+            }
+        }
+        if (tapped(kRecMonitor) && recHears_) recIn_.askMonitor(!recIn_.monitor());
+        if (!tapped(kRec)) return;
+        const int begin = getInt(kRecBegin);
+        switch (recState_)
+        {
+            case rReady:
+                if (!take_.load(std::memory_order_acquire) || !recHears_) break;   // the page says NO INPUT
+                endPlay();
+                recTrack_ = track_.load(); recLen_ = 0; recBarAt_ = -1;
+                recState_ = begin == 0 ? rRuns : rWaits;
+                break;
+            case rWaits: recState_ = rReady; break;
+            case rRuns: if (begin == 2 && plays) recState_ = rEnds; else recState_ = rSaving; break;
+            case rEnds: recState_ = rSaving; break;
+            default: break;
+        }
+    }
+    void keep(Take& k, float l, float r)
+    {
+        const uint32_t n = recLen_.load(std::memory_order_relaxed);
+        if (n >= k.size()) return;
+        k.l[n] = l; k.r[n] = r;
+        std::atomic<float>& p = k.peak[n / Take::kPart];
+        const float a = std::max(std::fabs(l), std::fabs(r));
+        if (n % Take::kPart == 0 || a > p.load(std::memory_order_relaxed)) p.store(a, std::memory_order_relaxed);
+        recLen_.store(n + 1, std::memory_order_release);
+    }
+    void record(const mpc::ProcessContext& ctx, bool plays)
+    {
+        readRecord(plays);
+        const bool sounding = voices_[kTracks * 2].active || voices_[kTracks * 2 + 1].active;
+        if (recPlays_ && !sounding) recPlays_ = false;
+        if (recPlays_) for (const Voice* v = voices_ + kTracks * 2; v != std::end(voices_); ++v) if (v->active && v->fadeStep == 0.0f) recPlace_ = v->placeFrom + (float)(v->pos / (double)v->snd->l.size()) * (v->placeTo - v->placeFrom);
+        if (const uint64_t c = trim_.exchange(0, std::memory_order_acq_rel))   // Start, End and Reverse of a new recording, from the loader
+        {
+            const int t = (int)(c >> 48 & 15), k[3] = {lStart, lEnd, lReverse};
+            for (int i = 0; i < 3; ++i)
+            {
+                const float v = unpack((uint16_t)(c >> (16 * i)));
+                base_[t][k[i]] = v;
+                if (t == track_ && held_ == 0) showKnob(k[i], v);
+            }
+        }
+        const int state = recState_;
+        if (!recPage_ && (state == rReady || state == rSaving)) { recHears_ = false; return; }
+        const mpc::Transport& t = ctx.transport;
+        if (plays)
+        {
+            const double inc = t.bpm / 60.0 / ctx.sampleRate, bar = t.timeSigNumerator > 0 && t.timeSigDenominator > 0 ? 4.0 * t.timeSigNumerator / t.timeSigDenominator : 4.0;
+            const double next = t.barStartPpq + std::ceil((t.ppqPos - t.barStartPpq) / bar - 1e-6) * bar;
+            // The sound of this moment only arrives here a little later. By one block more if the effect runs after Steg, which
+            // can't be known: then the recording begins that much early, which is better than without its first moment.
+            if (next < t.ppqPos + ctx.numFrames * inc - 1e-9) recBarAt_ = clock_ + std::max(0LL, (long long)std::lround((next - t.ppqPos) / inc)) + std::max(0, recIn_.lag() - ctx.numFrames);
+        }
+        Take* const k = take_.load(std::memory_order_acquire);
+        const int input = getInt(kRecInput);
+        const int n = std::min((int)kRecBlock, ctx.numFrames);   // always the whole block at once: the reader stays one block behind
+        {
+            float* const l = recNow_[0];
+            float* const r = recNow_[1];
+            const bool any = recIn_.read(l, r, (uint32_t)n);
+            recIdle_ = any ? 0 : recIdle_ + n;
+            const float gain = std::pow(10.0f, get(kRecGain) * 0.05f);
+            for (int i = 0; i < n; ++i)
+            {
+                recGain_ += 0.005f * (gain - recGain_);
+                l[i] *= recGain_; r[i] *= recGain_;
+                if (input == 1) r[i] = l[i]; else if (input == 2) l[i] = r[i]; else if (input == 3) l[i] = r[i] = 0.5f * (l[i] + r[i]);
+                recTop_[0] = std::max(recTop_[0] * recFall_, std::fabs(l[i])); recTop_[1] = std::max(recTop_[1] * recFall_, std::fabs(r[i]));
+                const bool bar = recBarAt_ >= 0 && clock_ + i >= recBarAt_;
+                if (bar) recBarAt_ = -1;
+                int s = recState_;
+                if (s == rEnds && (bar || !plays)) recState_ = s = rSaving;
+                if (s == rWaits && getInt(kRecBegin) == 1 && std::max(std::fabs(l[i]), std::fabs(r[i])) > kRecFrom)
+                {
+                    for (int b = 0; k && b < kRecBefore; ++b) keep(*k, recPast_[0][(recPastAt_ + b) % kRecBefore], recPast_[1][(recPastAt_ + b) % kRecBefore]);   // the very beginning of the attack
+                    recState_ = s = rRuns;
+                }
+                if (s == rWaits && getInt(kRecBegin) != 1 && (bar || getInt(kRecBegin) == 0)) recState_ = s = rRuns;
+                if ((s == rRuns || s == rEnds) && k)
+                {
+                    keep(*k, l[i], r[i]);
+                    if (recLen_ >= k->size()) recState_ = rSaving;
+                }
+                recPast_[0][recPastAt_] = l[i]; recPast_[1][recPastAt_] = r[i]; recPastAt_ = (recPastAt_ + 1) % kRecBefore;
+            }
+        }
+        recHears_ = recIdle_ < (int)(0.5 * sr_);
+        if (!recHears_ && (recState_ == rRuns || recState_ == rEnds)) recState_ = rSaving;   // the effect was taken away
+        recMonitor_ = recHears_ && recIn_.monitor();
+        recLevel_[0] = recTop_[0]; recLevel_[1] = recTop_[1];
+    }
+    void startVoice(int t, const Hit& h, float vel, double frames, bool aside = false)
     {
         const Sound* snd = trial_[t] ? trial_[t] : sound_[t];   // a kit that is being tried out, or the track's own sound
         if (!snd || snd->l.empty()) return;
-        fadeOut(voices_[t * 2 + lane_[t]]);
-        lane_[t] ^= 1;
-        Voice& v = voices_[t * 2 + lane_[t]];
-        v.snd = snd; v.track = t; v.active = true;
+        // The part from Start to End, on zero crossings.
+        Cut cut = cutOf(*snd, h.v[lStart], h.v[lEnd]);
+        const size_t whole = snd->l.size();
+        const bool cutFront = h.v[lReverse] > 0.5f ? cut.to < whole : cut.from > 0;
+        float placeFrom = 0.0f, placeTo = 1.0f;
+        if (stretchOf(h.n[lStretch]) > 0)
+        {
+            const stretch::Key k = keyOf(t, *snd, h.n[lStretch], h.n[lTune], h.n[lStart], h.n[lEnd], tempoOf(bpm_.load(std::memory_order_relaxed)));
+            // Until the copy of a new Start or End is ready, the one from before plays: it has the right length.
+            const bool drums = h.n[lStart] == base_[t][lStart] && h.n[lEnd] == base_[t][lEnd];
+            if (const Copy* made = stretched(k, drums))
+            {
+                const double size = (double)made->sound->l.size(), part = (double)(made->key.to - made->key.from), f = size / part;
+                auto at = [&](size_t x) { return mpc::clamp(((double)x - (double)made->key.from) * f, 0.0, size); };
+                if (!made->key.samePart(k) || (cut.from == k.from && cut.to == k.to)) cut = {0, made->sound->l.size()};
+                else cut = cutAt(*made->sound, std::min(at(cut.from), size * 0.99), at(cut.to));   // a slice of it, or an LFO moves Start or End
+                placeFrom = (float)((double)made->key.from / (double)whole); placeTo = (float)((double)made->key.to / (double)whole);
+                snd = made->sound;
+            }
+        }
+        const int pair = aside ? (int)kTracks : t;
+        fadeOut(voices_[pair * 2 + lane_[pair]]);
+        lane_[pair] ^= 1;
+        Voice& v = voices_[pair * 2 + lane_[pair]];
+        v.snd = snd; v.track = t; v.active = true; v.placeFrom = placeFrom; v.placeTo = placeTo;
         v.level = h.ownLevel ? param(kLevel).toPlain(h.n[lLevel]) * 0.01f : -1.0f; v.wave = -1.0f;
         v.fade = 1.0f; v.fadeStep = 0.0f; v.env = 1.0f;
-        v.stopAt = frames > 0 ? std::max(1LL, (long long)(frames - 0.003 * sr_)) : -1;
+const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (double)(cut.to - cut.from) / std::max(0.01, std::pow(2.0, (h.v[lTune] + snd->tune) / 12.0) * snd->rate / sr_)) * 0.25);
+        v.ending = -1.0f / (float)std::max(1.0, soft);
+        v.stopAt = frames > 0 ? std::max(1LL, (long long)(frames - soft)) : -1;
         std::copy(h.v, h.v + kLocks, v.plain); std::copy(h.n, h.n + kLocks, v.still);
         v.back = h.v[lReverse] > 0.5f; v.moved = v.open = false;
         v.amp = vel / 127.0f; v.amp *= v.amp;
         v.sweep = std::fabs(h.v[lFEnv]) < 0.5f ? 0.0f : h.v[lFEnv] * 0.06f;   // up to 6 octaves
         v.sweepMul = std::exp(-4.6f * kChunk / (h.v[lFDecay] * 0.001f * (float)sr_));
         setTone(v);
-        // The part from Start to End. Where End or Start cuts into the sample, the last 3 ms fade out.
-        const double size = (double)snd->l.size(), first = h.v[lStart] * 0.01 * 0.99 * size, last = std::max(h.v[lEnd] * 0.01 * size, first + 0.01 * size);
-        const double tail = 0.003 * sr_ * std::fabs(v.inc);
-        v.pos = v.back ? std::min(last, size) - 1.0 : first;
-        v.stopPos = v.back ? (first > 0.0 ? first + tail : -1.0) : (h.v[lEnd] < 99.95f ? last - tail : size);
+        const double tail = soft * std::fabs(v.inc);
+        v.pos = v.back ? (double)cut.to - 1.0 : (double)cut.from;
+        v.stopPos = v.back ? (double)cut.from + tail : (double)cut.to - tail;
         const float decay = h.v[lDecay];
-        v.attackStep = h.v[lAttack] < 1.02f ? 0.0f : 1.0f / (h.v[lAttack] * 0.001f * (float)sr_);
+        v.attackStep = h.v[lAttack] < 1.02f ? (cutFront ? 1.0f / (float)std::max(1.0, soft) : 0.0f) : 1.0f / (h.v[lAttack] * 0.001f * (float)sr_);
         v.attack = v.attackStep > 0.0f ? 0.0f : 1.0f;
         v.envMul = decay > 7900.0f ? 1.0f : std::exp(-6.9f / (decay * 0.001f * (float)sr_));   // -60 dB after Decay
         v.hold = 1.0f; v.heldL = v.heldR = 0.0f;
@@ -1935,6 +2315,10 @@ private:
             const bool silent = midiMode_ != 0 && getBool(kMidiOnly) && !previewing_;
             for (int t = 0; t < kTracks; ++t) smooth_[t] += 0.2f * (levelOf(t) - smooth_[t]);
             open_ += 0.2f * ((silent ? 0.0f : 1.0f) - open_);
+            const Voice* const aside = voices_ + kTracks * 2;
+            if ((aside[0].active || aside[1].active) && cueLeft_ > 0 && (cueLeft_ -= n) <= 0)
+                for (Voice* v = voices_ + kTracks * 2; v != std::end(voices_); ++v) if (v->active) v->fadeStep = -1.0f / (0.15f * (float)sr_);
+            duck_ += ((aside[0].active || aside[1].active) && cueLeft_ > 0 ? 0.15f : 0.03f) * ((aside[0].active || aside[1].active) && cueLeft_ > 0 ? kDuck - duck_ : 1.0f - duck_);
             for (Voice& v : voices_)
             {
                 if (!v.active) continue;
@@ -1953,7 +2337,7 @@ private:
                 const Sound& s = *v.snd;
                 const bool stereo = !s.r.empty();
                 const double end = (double)s.l.size();
-                const float level = open_ * loud;
+                const float level = open_ * loud * (&v >= aside ? 1.0f : duck_);
                 if (v.filter && v.sweep != 0.0f)
                 {
                     const float c = std::min(18000.0f, v.cutoff * std::exp2(v.sweep));
@@ -1983,8 +2367,8 @@ private:
                     v.pos += v.inc; 
                     if (v.attack < 1.0f) v.attack = std::min(1.0f, v.attack + v.attackStep); else v.env *= v.envMul;   // Decay begins after the attack
                     v.fade += v.fadeStep;
-                    if (v.stopAt > 0 && --v.stopAt == 0) fadeOut(v);
-                    if (v.back ? v.pos <= v.stopPos : v.pos >= v.stopPos) fadeOut(v);
+                    if (v.stopAt > 0 && --v.stopAt == 0) fadeOut(v, v.ending);
+                    if (v.back ? v.pos <= v.stopPos : v.pos >= v.stopPos) fadeOut(v, v.ending);
                     if (v.pos >= end || v.pos < 0.0 || v.fade <= 0.0f || v.env < 1e-4f) { v.active = false; break; }
                 }
             }
@@ -2003,21 +2387,6 @@ private:
                 ctx.outputs[0][from + i] = mix[0][i] * vol_;
                 ctx.outputs[1][from + i] = mix[1][i] * vol_;
                 for (int k = 0; k < SendBus::kSends; ++k) bus_.put(k, (uint32_t)(from + i), send[k][0][i] * vol_, send[k][1][i] * vol_);
-            }
-        }
-    }
-    // SETUP page: a beep twice a second on the three sends only, one pitch for each.
-    void testSends(const mpc::ProcessContext& ctx)
-    {
-        if (!getBool(kSendTest)) return;
-        const int half = (int)(sr_ * 0.5), beep = (int)(sr_ * 0.1);
-        for (int i = 0; i < ctx.numFrames; ++i)
-        {
-            const int p = (int)((clock_ + i) % half);
-            for (int k = 0; k < SendBus::kSends; ++k)
-            {
-                const float y = p < beep ? 0.2f * std::sin(6.2831853f * 440.0f * (float)(k + 2) * (float)p / (float)sr_) * std::sin(3.1415927f * (float)p / (float)beep) : 0.0f;
-                bus_.put(k, (uint32_t)i, y, y);
             }
         }
     }
@@ -2066,7 +2435,7 @@ private:
                 st.steps.push_back(x);
             }
         }
-        else if (d[0] >= 2 && d[0] <= 8)   // 2 = version 0.2: one length for all tracks, in bars; 3 = version 0.3.0: no Attack
+        else if (d[0] >= 2 && d[0] <= 9)   // 2 = version 0.2: one length for all tracks, in bars; 3 = version 0.3.0: no Attack
         {
             st.track = mpc::clamp(i32(), 0, kTracks - 1); st.bar = mpc::clamp(i32(), 0, kBarMax - 1); 
             if (d[0] == 2) st.common = kSteps * mpc::clamp(i32(), 1, kBarMax);
@@ -2083,7 +2452,7 @@ private:
                 s.tune = f32(-72, 72, 0); s.gain = f32(0, 8, 1); s.pan = f32(0, 1, 0.5f);
                 s.start = f32(0, 1e9f, 0); s.end = f32(0, 1e9f, 0); s.reverse = i32() != 0; s.group = i32();
                 const float level = f32(0, 100, 80); st.vel[t] = mpc::clamp(i32(), 1, 127);
-                for (int k = 0; k < (d[0] < 4 ? 14 : d[0] < 6 ? 15 : d[0] < 8 ? 24 : kLocks); ++k) st.base[t][k] = f32(0, 1, st.base[t][k]);
+                for (int k = 0; k < (d[0] < 4 ? 14 : d[0] < 6 ? 15 : d[0] < 8 ? 24 : d[0] < 9 ? 25 : (int)kLocks); ++k) st.base[t][k] = f32(0, 1, st.base[t][k]);
                 if (d[0] < 6) st.base[t][lLevel] = param(kLevel).toNormalised(level);   // it could not be locked before
             }
             const int count = i32();
@@ -2142,7 +2511,7 @@ private:
             if (st.hasLayout) for (uint32_t& v : st.lfo) v = pack4(unpackLfo((uint32_t)i32()));
             const int mods = st.hasLayout ? i32() : 0;
             if (!ok || mods < 0 || mods > kMods) return false;
-            for (int i = 0; i < mods; ++i) st.mods.push_back(pack4(unpackMod((uint32_t)i32())));
+            for (int i = 0; i < mods; ++i) { Mod m = unpackMod((uint32_t)i32()); m.offset = 0; st.mods.push_back(pack4(m)); }
             if (ok && n - p >= 8)
             {
                 const uint32_t low = (uint32_t)i32(), loops[2] = {low, (uint32_t)i32()};
@@ -2156,8 +2525,18 @@ private:
                 for (int slot : slots) for (int t = 0; t < kTracks; ++t) timing(st.pattern[slot]->speed[t], st.pattern[slot]->swing[t]);
                 std::vector<int> swings;
                 for (int i = 0; i < parts; ++i) swings.push_back(i32());
-                for (size_t i = 0; i < place.size(); ++i) { Part x = unpackPart(st.song[i]); const int v = swings[(size_t)place[i]]; x.swing = v < kNoSwing ? 0 : std::min(v, 75); st.song[i] = packPart(x); }
+                for (size_t i = 0; i < place.size(); ++i) { Part x = unpackPart(st.song[i]); const int v = swings[(size_t)place[i]]; x.swing = (v & 0xFF) < kNoSwing ? 0 : std::min(v & 0xFF, 75); x.solos = (uint32_t)v >> 8 & 0xFFFFu; x.mutes &= ~x.solos; st.song[i] = packPart(x); }
             }
+            if (ok && mods > 0 && n - p >= 4u * (size_t)mods) for (uint32_t& v : st.mods) { Mod m = unpackMod(v); m.offset = mpc::clamp(i32(), -100, 100); v = pack4(m); }
+            if (ok && n - p >= 8u * kNameWords * (size_t)patterns)
+                for (int slot : slots)
+                {
+                    char b[8 * kNameWords] = {};
+                    raw(b, sizeof b);
+                    b[kPatNameMax] = 0;
+                    for (size_t i = 0, end = std::strlen(b); i < sizeof b; ++i) if (i >= end) b[i] = 0; else if ((unsigned char)b[i] < 32 || (unsigned char)b[i] > 126) b[i] = '-';
+                    std::memcpy(st.name[slot].data(), b, sizeof b);
+                }
             if (!ok) return false;
         }
         else return false;
@@ -2197,6 +2576,7 @@ private:
         {
             patSpeed_[i] = st.pattern[i] ? st.pattern[i]->commonSpeed() : (int)kNormal;
             patBars_[i] = st.pattern[i] ? st.pattern[i]->bars() : 0;
+            for (int w = 0; w < kNameWords; ++w) patName_[i][w] = st.name[i][(size_t)w];
             st.pattern[i].reset(pat_[i].exchange(st.pattern[i].release()));   // only changes hands, nothing is freed: see State
         }
         partCount_ = (int)st.song.size();
@@ -2209,7 +2589,7 @@ private:
         modEncoder_.last = modEncoder_.before = getNormalised(kModWheel); modTop_ = 0;
         lfoSel_ = 0; chooseMod(0);
         layoutChanged();
-        for (int i = 0; i < kSlots; ++i) slotSeen_[i] = getNormalised(slotAt(i));   // what the MPC loaded is no turn of a knob
+        for (int i = 0; i < kSlots; ++i) slotSeen_[i] = slotHost_[i] = getNormalised(slotAt(i));   // what the MPC loaded is no turn of a knob
         patEncoder_.last = patEncoder_.before = getNormalised(kPatWheel); partEncoder_.last = partEncoder_.before = getNormalised(kPartWheel);
         patTop_ = partTop_ = 0; dropped_ = created_ = toEdit_ = 0;
         choosePattern(patternAt(0)); choosePart(0);
@@ -2229,7 +2609,12 @@ private:
     void emptyBin()
     {
         uint32_t r = binR_.load(std::memory_order_relaxed);
-        while (r != binW_.load(std::memory_order_acquire)) { delete bin_[r % kBin]; binR_.store(++r, std::memory_order_release); }
+        while (r != binW_.load(std::memory_order_acquire))
+        {
+            for (const auto& u : inUse_) if (u.load() == bin_[r % kBin] && !quit_) return;   // the stretch thread still reads it
+            delete bin_[r % kBin];
+            binR_.store(++r, std::memory_order_release);
+        }
     }
     bool give(int t, const Source& s)
     {
@@ -2241,6 +2626,89 @@ private:
         missing_[t] = !ok;
         return ok;
     }
+    // ---- the stretch thread
+    // Which copies the drums need: for the knobs of each drum and for each step with a lock, on TRACKS and in the patterns.
+    void wantedCopies(std::vector<Copy>& want, const Sound* const (&snd)[kTracks], int tempo)
+    {
+        want.clear();
+        auto add = [&](int t, float n, float tune, float start, float end)
+        {
+            const int choice = stretchOf(n);
+            if (choice == 0 || !snd[t] || snd[t]->l.size() < 64 || want.size() >= kCopies) return;
+            const stretch::Key k = keyOf(t, *snd[t], n, tune, start, end, tempo);
+            if (stretch::length(k, snd[t]->rate) == 0) return;
+            for (const Copy& c : want) if (c.key == k) return;
+            want.push_back({k, const_cast<Sound*>(snd[t])});
+        };
+        constexpr uint32_t bits = 1u << lStretch | 1u << lTune | 1u << lStart | 1u << lEnd;
+        float n[kTracks], tune[kTracks], start[kTracks], end[kTracks];
+        for (int t = 0; t < kTracks; ++t) { n[t] = base_[t][lStretch]; tune[t] = base_[t][lTune]; start[t] = base_[t][lStart]; end[t] = base_[t][lEnd]; add(t, n[t], tune[t], start[t], end[t]); }
+        auto with = [&](int t, uint32_t l, auto value) { auto v = [&](int k, float own) { return l >> k & 1 ? unpack(value(k)) : own; }; add(t, v(lStretch, n[t]), v(lTune, tune[t]), v(lStart, start[t]), v(lEnd, end[t])); };
+        for (int i = 0; i < kTracks * kBarMax * kSteps; ++i)
+        {
+            const Step& s = steps_[(size_t)i];
+            const uint32_t l = s.locks;
+            const int t = i / (kBarMax * kSteps);
+            if (s.on && l & bits) with(t, l, [&](int k) -> uint16_t { return s.v[k]; });
+        }
+        std::lock_guard<std::mutex> g(songM_);
+        for (const auto& q : pat_)
+            if (const Pattern* p = q.load())
+                for (const SavedStep& s : p->steps)
+                    if (const int t = s.at / (kBarMax * kSteps); s.locks & bits) with(t, s.locks, [&](int k) -> uint16_t { return s.v[k]; });
+    }
+    void stretchLoop()
+    {
+        std::vector<Copy> want, before;
+        Copy have[kCopies];                       // the same as copy_, for this thread
+        size_t bytes[kCopies] = {};
+        Order order{};
+        bool out = false;                         // the order is on its way
+        while (!quit_)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(want.empty() ? 200 : 60));
+            if (out) { if (orderDone_.load(std::memory_order_acquire) != &order) continue; orderDone_ = nullptr; out = false; }
+            // The sounds that are read here must not be deleted meanwhile; see emptyBin()
+            const Sound* snd[kTracks];
+            bool same = true;
+            for (int t = 0; t < kTracks; ++t) { snd[t] = seen_[t].load(); inUse_[t].store(snd[t]); same = same && seen_[t].load() == snd[t]; }
+            if (same)
+            {
+                wantedCopies(want, snd, tempoOf(bpm_));
+                bool calm = want.size() == before.size();   // a knob that still turns, or a tempo that still changes, is left alone
+                for (size_t i = 0; calm && i < want.size(); ++i) calm = want[i].key == before[i].key;
+                before = want;
+                size_t all = 0;
+                for (size_t b : bytes) all += b;
+                auto needed = [&](const Copy& c) { for (const Copy& w : want) if (w.key == c.key) return true; return false; };
+                auto send = [&](int slot, const stretch::Key& key, Sound* s)
+                {
+                    order = {slot, {key, s}}; have[slot] = order.copy;
+                    bytes[slot] = s ? (s->l.size() + s->r.size()) * sizeof(float) : 0;
+                    orderDone_ = nullptr; out = true;
+                    order_.store(&order, std::memory_order_release);
+                };
+                for (size_t i = 0; calm && !out && i < want.size(); ++i)
+                {
+                    bool there = false;
+                    for (const Copy& c : have) there = there || (c.key == want[i].key && c.key.choice != 0);
+                    if (there) continue;
+                    int slot = -1;                // the copy that this one replaces, else a free place
+                    for (int k = 0; k < kCopies; ++k)
+                        if (have[k].key.choice != 0 && !needed(have[k]) && have[k].key.sound == want[i].key.sound && have[k].key.choice == want[i].key.choice) slot = k;
+                    for (int k = 0; slot < 0 && k < kCopies; ++k) if (have[k].key.choice == 0 || !needed(have[k])) slot = k;
+                    const Sound& from = *want[i].sound;
+                    const size_t size = stretch::length(want[i].key, from.rate) * sizeof(float) * (from.r.empty() ? 1 : 2);
+                    std::unique_ptr<Sound> made;
+                    if (slot >= 0 && all - bytes[slot] + size <= kCopyBytes) made = stretch::make(from, want[i].key, [this] { return quit_.load(); });
+                    if (made) send(slot, want[i].key, made.release());
+                }
+                for (int k = 0; calm && !out && k < kCopies; ++k) if (have[k].sound && !needed(have[k])) send(k, {}, nullptr);   // not needed any more
+            }
+            for (auto& u : inUse_) u.store(nullptr);
+        }
+    }
+
     void loaderLoop()
     {
         browser_.open("");
@@ -2254,6 +2722,8 @@ private:
                 std::lock_guard<std::mutex> l(jobM_);
                 if (!jobs_.empty()) { j = jobs_.front(); jobs_.pop_front(); have = true; }
             }
+            if (!have && recState_ == rSaving) { saveTake(); textCount_.fetch_add(1); continue; }
+            if (!have && recPage_) lookAtSound();
             if (!have && wantPreview_)   // only once the encoder rests
             {
                 const bool run = running_;
@@ -2278,8 +2748,268 @@ private:
                 case Job::Quiet: silence(); break;
                 case Job::Row: tapRow(j.arg); break;
                 case Job::Reload: reload(); break;
+                case Job::Undo: undoTake(); break;
+                case Job::Rename: renameTake(j.arg); break;
             }
             textCount_.fetch_add(1);
+        }
+    }
+    // ---- the page RECORD
+    void tellRec(const std::string& s) { { std::lock_guard<std::mutex> l(messageM_); recSays_ = s; } recSaidAt_ = nowMs(); }
+    static uint64_t packTrim(int t, float start, float end, float reverse) { return 1ull << 63 | (uint64_t)t << 48 | (uint64_t)pack(reverse) << 32 | (uint64_t)pack(end) << 16 | pack(start); }
+    // Recordings are kept in a folder of their own beside "VST2 Plugins", so they stay when the plugin is replaced.
+    // Each has a number at the end of its name that no other has. The user can change the rest (page NAME): a project that was
+    // saved before then still finds it by its number.
+    static bool isRecording(const std::string& path) { return path.find("/Steg/Recordings/") != std::string::npos || path.find(" - VST - Steg/Recordings/") != std::string::npos; }
+    static int numberOf(const std::string& file)   // "Vox 0012.wav": 12; 0 = no recording
+    {
+        const size_t dot = file.size() < 9 ? 0 : file.size() - 4, space = dot ? file.rfind(' ', dot - 1) : std::string::npos;
+        if (!dot || !Browser::endsWith(file, ".wav") || space == std::string::npos || dot - space < 5 || dot - space > 8) return 0;
+        for (size_t i = space + 1; i < dot; ++i) if (file[i] < '0' || file[i] > '9') return 0;
+        return std::atoi(file.c_str() + space + 1);
+    }
+    static std::string recordingWith(const std::string& folder, int number, int* last = nullptr)
+    {
+        std::string found;
+        if (DIR* d = opendir(folder.c_str()))
+        {
+            while (dirent* e = readdir(d))
+                if (const int n = e->d_name[0] == '.' ? 0 : numberOf(e->d_name)) { if (n == number) found = folder + "/" + e->d_name; if (last) *last = std::max(*last, n); }
+            closedir(d);
+        }
+        return found;
+    }
+    static std::string withNumber(const std::string& name, int n) { char b[16]; std::snprintf(b, sizeof b, " %04d", n); return name + b; }
+    static std::string newRecording(const std::string& folder)   // the next free name: numbers are not used again while a higher one is there
+    {
+        int last = 0;
+        recordingWith(folder, -1, &last);
+        return withNumber("Steg Rec", last + 1);
+    }
+    static void findRenamed(Source& s)
+    {
+        if (!isRecording(s.path) || mpc::detail::fileExists(s.path)) return;
+        const size_t cut = s.path.rfind('/');
+        const int n = numberOf(s.path.substr(cut + 1));
+        const std::string now = n ? recordingWith(s.path.substr(0, cut), n) : std::string();
+        if (!now.empty()) s.path = now;
+    }
+    void renameTake(int t)   // the file of a recording gets the name of its drum
+    {
+        std::string folder;
+        {
+            std::lock_guard<std::mutex> l(sourceM_);
+            const std::string from = source_[t].path;
+            const size_t cut = from.rfind('/');
+            const int n = isRecording(from) ? numberOf(from.substr(cut + 1)) : 0;
+            if (n == 0) return;                           // a sample of the user's own only has another name here
+            folder = from.substr(0, cut);
+            std::string name = source_[t].name;
+            if (numberOf(name + ".wav") == n) name.resize(name.rfind(' '));
+            const std::string to = folder + "/" + withNumber(name, n) + ".wav";
+            if (to == from || mpc::detail::fileExists(to) || std::rename(from.c_str(), to.c_str()) != 0) return;
+            for (Source& s : source_) if (s.path == from) s.path = to;
+            if (undo_.other.path == from) undo_.other.path = to;
+            if (undo_.here == from) undo_.here = to;
+        }
+        browser_.changed(folder);
+    }
+    void saveTake()
+    {
+        Take& k = *take_.load();
+        const uint32_t n = recLen_;
+        const int t = recTrack_;
+        struct Done { std::atomic<int>& s; ~Done() { s = rReady; } } done{recState_};
+        if (n < (uint32_t)(0.01 * sr_)) { tellRec("NOTHING RECORDED"); return; }
+        // No click where it was cut: 2 ms at the end, but only 0.25 ms at the beginning, so that an attack stays as it is.
+        const uint32_t in = std::min(n / 2, (uint32_t)(0.00025 * sr_)), end = std::min(n / 2, (uint32_t)(0.002 * sr_));
+        for (uint32_t i = 0; i < in; ++i) { const float g = (float)i / (float)in; k.l[i] *= g; k.r[i] *= g; }
+        for (uint32_t i = 0; i < end; ++i) { const float g = (float)i / (float)end; k.l[n - 1 - i] *= g; k.r[n - 1 - i] *= g; }
+        const bool stereo = std::memcmp(k.l.data(), k.r.data(), n * sizeof(float)) != 0;
+        Source s;
+        for (const std::string& f : layoutFiles("x"))
+        {
+            const std::string home = f.substr(0, f.find_last_of('/')), folder = home + "/Recordings";
+            ::mkdir(home.c_str(), 0755); ::mkdir(folder.c_str(), 0755);   // fails if it is there, which is fine
+            s.name = newRecording(folder); s.path = folder + "/" + s.name + ".wav";
+            if (writeWav24(s.path, k.l.data(), stereo ? k.r.data() : nullptr, n, (uint32_t)std::lround(sr_))) break;
+            s.path.clear();
+        }
+        Sound* snd = s.path.empty() ? nullptr : loadSound(s);
+        if (!snd) { tellRec("CAN'T SAVE: IS THE DRIVE FULL?"); return; }   // the drum keeps its sound
+        {
+            std::lock_guard<std::mutex> l(sourceM_);
+            undo_ = {t, source_[t], s.path, {base_[t][lStart], base_[t][lEnd], base_[t][lReverse]}, false};
+            source_[t] = s; missing_[t] = false;
+        }
+        delete pending_[t].exchange(snd, std::memory_order_acq_rel);
+        trim_ = packTrim(t, 0.0f, 1.0f, 0.0f);
+        tellRec("ON DRUM " + std::to_string(t + 1));
+        browser_.changed(s.path.substr(0, s.path.rfind('/')));
+    }
+    void undoTake()   // the sound from before, and with another tap the recording again
+    {
+        Source s;
+        int t;
+        {
+            std::lock_guard<std::mutex> l(sourceM_);
+            t = undo_.track;
+            if (undoState(track_) == 0) return;
+            const float now[3] = {base_[t][lStart], base_[t][lEnd], base_[t][lReverse]};
+            trim_ = packTrim(t, undo_.trim[0], undo_.trim[1], undo_.trim[2]);
+            std::copy(now, now + 3, undo_.trim);
+            s = undo_.other;
+            undo_.other = source_[t]; undo_.here = s.path; undo_.back = !undo_.back;
+            source_[t] = s;
+        }
+        give(t, s);
+        tellRec(undo_.back ? "THE SOUND FROM BEFORE" : "THE RECORDING");
+    }
+    int undoState(int t) const { return undo_.track != t || source_[t].path != undo_.here ? 0 : undo_.back ? 2 : 1; }   // with sourceM_
+    // The picture of the chosen drum's sound. Only this thread deletes sounds, so it can read one that the audio thread has shown.
+    void lookAtSound()
+    {
+        if (!take_.load()) take_.store(new Take(sr_), std::memory_order_release);
+        const int t = track_;
+        const Sound* s = seen_[t].load();
+        if (!s || s->id == lookId_) return;
+        lookId_ = s->id;
+        const size_t n = s->l.size();
+        for (int c = 0; c < kColumns; ++c)
+        {
+            float top = 0.0f;
+            const size_t a = n * (size_t)c / kColumns, b = std::max(a + 1, n * (size_t)(c + 1) / kColumns), by = std::max<size_t>(1, (b - a) / 4000);
+            for (size_t i = a; i < b && i < n; i += by) top = std::max(top, std::max(std::fabs(s->l[i]), s->r.empty() ? 0.0f : std::fabs(s->r[i])));
+            look_[c].store(n ? top : -1.0f, std::memory_order_relaxed);
+        }
+        lookSeconds_ = (float)(n / s->rate);
+    }
+    // ---- worker thread: the page NAME, a keyboard for the name of the chosen drum's sound. What is typed counts at once; the file
+    // of a recording is renamed when the page is left.
+    static constexpr size_t kNameMax = 20, kPatNameMax = 16;
+    std::string nameText()
+    {
+        std::lock_guard<std::mutex> l(sourceM_);
+        const Source& s = source_[track_];
+        return s.path.empty() ? "THIS DRUM HAS NO SOUND" : s.name + "_";
+    }
+    std::string patternNameText()
+    {
+        const int p = patSel_;
+        if (p < 0 || patBars_[p] == 0) return "THERE IS NO PATTERN YET";
+        return (nameFresh_ ? patternName(p) : givenName(p)) + "_";
+    }
+    static constexpr int kPatternNames = 100;
+    std::string named(int what)
+    {
+        if (what >= kPatternNames) return givenName(what - kPatternNames);
+        std::lock_guard<std::mutex> l(sourceM_);
+        return source_[what].name;
+    }
+    void setNamed(int what, const std::string& n)
+    {
+        if (what >= kPatternNames) { giveName(what - kPatternNames, n); songView(); }
+        else { std::lock_guard<std::mutex> l(sourceM_); source_[what].name = n; }
+        bump(what >= kPatternNames ? kPatNameText : kNameText);
+        textCount_.fetch_add(1);
+    }
+    bool hasThing(int what)   // a sound, or a pattern
+    {
+        if (what >= kPatternNames) return patBars_[what - kPatternNames] > 0;
+        std::lock_guard<std::mutex> l(sourceM_);
+        return !source_[what].path.empty();
+    }
+    void nameJobs(double t)
+    {
+        static const char letters[] = "1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM";
+        static const char* const words[2][kNameKeys - kLetters] = {{"Kick", "Snare", "Hat", "Clap", "Perc", "Bass", "Vox", "Loop"}, {"Intro", "Verse", "Chorus", "Bridge", "Break", "Build", "Drop", "Outro"}};
+        const double drums = nameSeenAt_, patterns = patNameSeenAt_;
+        const bool pattern = patterns > drums;
+        const int sel = patSel_, now = t - std::max(drums, patterns) >= 1200.0 || (pattern && sel < 0) ? -1 : pattern ? kPatternNames + sel : (int)track_;
+        if (nameOf_ >= 0 && now != nameOf_)   // done with this one
+        {
+            const int was = nameOf_;
+            nameOf_ = -1;
+            if (hasThing(was))
+            {
+                std::string n = named(was);
+                while (!n.empty() && (n.back() == ' ' || n.back() == '-')) n.pop_back();
+                if (n.empty() && was < kPatternNames) n = nameOld_;   // a pattern without a name is "PATTERN 1" again
+                setNamed(was, n);
+                if (was < kPatternNames) addJob({Job::Rename, was, {}});
+            }
+        }
+        if (now >= 0 && nameOf_ < 0) { nameOf_ = now; nameOld_ = named(now); nameFresh_ = true; }
+        for (int k = 0; k < kNameKeys + 4; ++k)
+        {
+            if (!tapped(kNameKey1 + k) || nameOf_ < 0 || !hasThing(nameOf_)) continue;
+            const size_t most = pattern ? kPatNameMax : kNameMax;
+            std::string n = named(nameOf_);
+            if (k < kNameKeys + 1 && nameFresh_) n.clear();   // the first letter begins a new name
+            if (k == kNameKeys + 1 && nameFresh_ && pattern) n = patternName(nameOf_ - kPatternNames);
+            nameFresh_ = false;
+            if (k < kLetters) { if (n.size() < most) n += n.empty() || n.back() == ' ' || n.back() == '-' ? letters[k] : (char)std::tolower(letters[k]); }
+            else if (k < kNameKeys)
+            {
+                const std::string more = (n.empty() || n.back() == ' ' ? "" : " ") + std::string(words[pattern][k - kLetters]);
+                if (n.size() + more.size() <= most) n += more;
+            }
+            else if (k == kNameKeys) { if (!n.empty() && n.back() != ' ' && n.size() < most) n += ' '; }
+            else if (k == kNameKeys + 1) { while (!n.empty() && ((unsigned char)n.back() & 0xC0) == 0x80) n.pop_back(); if (!n.empty()) n.pop_back(); }
+            else if (k == kNameKeys + 2) n.clear();
+            else { n = nameOld_; nameFresh_ = true; }
+            setNamed(nameOf_, n);
+        }
+    }
+    std::string recText()
+    {
+        char b[60];
+        switch (recState_)
+        {
+            case rWaits: return getInt(kRecBegin) == 1 ? "WAITING FOR A SOUND" : "WAITING FOR THE NEXT BAR";
+            case rRuns: std::snprintf(b, sizeof b, "RECORDING   %.1f s", recLen_ / sr_); return b;
+            case rEnds: std::snprintf(b, sizeof b, "UNTIL THE BAR ENDS   %.1f s", recLen_ / sr_); return b;
+            case rSaving: return "SAVING";
+            default: break;
+        }
+        if (nowMs() - recSaidAt_ < 3000.0) { std::lock_guard<std::mutex> l(messageM_); return recSays_; }
+        return recHears_ ? "READY" : "NO INPUT. STEG SEND: RECORD?";
+    }
+    void showRecord()
+    {
+        const int state = recState_, t = track_;
+        showIfNew(kRecState, (float)state);
+        showIfNew(kRecMonitorState, recMonitor_ ? 1.0f : 0.0f);
+        showIfNew(kRecPlays, recPlays_ ? 1.0f : 0.0f);
+        { std::lock_guard<std::mutex> l(sourceM_); showIfNew(kRecUndoState, (float)undoState(t)); }
+        for (int c = 0; c < 2; ++c)
+        {
+            const float db = 20.0f * std::log10(std::max(1e-5f, recHears_ ? recLevel_[c].load() : 0.0f));
+            showIfNew(kRecLeft + c, (float)mpc::clamp((int)std::ceil((db + 48.0f) / 48.0f * kMeter), 0, (int)kMeter));
+        }
+        const Take* k = take_.load(std::memory_order_acquire);
+        const bool runs = k && (state == rRuns || state == rEnds || state == rSaving);
+        const uint32_t n = recLen_.load(std::memory_order_acquire);
+        uint32_t whole = (uint32_t)(4.0 * sr_);           // while it records, the picture shows 4 s, then 8, 16 ...
+        while (whole < n) whole *= 2;
+        const float from = get(kStart) * 0.0099f, to = std::max(get(kEnd) * 0.01f, from + 0.01f);
+        for (int c = 0; c < kColumns; ++c)
+        {
+            float top = -1.0f;
+            int kind = 0;                                 // dim, bright, or where it is now
+            if (state == rWaits) {}
+            else if (runs)
+            {
+                const uint32_t a = (uint32_t)((uint64_t)whole * (uint32_t)c / kColumns), b = (uint32_t)((uint64_t)whole * (uint32_t)(c + 1) / kColumns);
+                if (a < n) { for (uint32_t i = a / Take::kPart; i <= (std::min(b, n) - 1) / Take::kPart; ++i) top = std::max(top, k->peak[i].load(std::memory_order_relaxed)); kind = b >= n ? 2 : 1; }
+            }
+            else
+            {
+                top = look_[c].load(std::memory_order_relaxed);
+                const float x = (c + 0.5f) / kColumns, p = recPlace_;
+                kind = recPlays_ && (int)(p * kColumns) == c ? 2 : x >= from && x <= to ? 1 : 0;
+            }
+            showIfNew(kColumn1 + c, top < 0.0f ? 0.0f : (float)(kind * 16 + mpc::clamp((int)std::lround(15.0f * std::pow(top, 0.7f)), 1, 15)));
         }
     }
     void reload()
@@ -2288,7 +3018,7 @@ private:
         for (int t = 0; t < kTracks && !quit_; ++t)
         {
             Source s;
-            { std::lock_guard<std::mutex> l(sourceM_); s = source_[t]; }
+            { std::lock_guard<std::mutex> l(sourceM_); findRenamed(source_[t]); s = source_[t]; }
             if (!give(t, s)) ++bad;
         }
         if (bad) say(std::to_string(bad) + " SAMPLES NOT FOUND");
@@ -2456,10 +3186,10 @@ private:
     static std::string steps(int n) { return n % kSteps == 0 && n > kSteps ? std::to_string(n / kSteps) + " BARS" : std::to_string(n) + (n == 1 ? " STEP" : " STEPS"); }
     std::string sendText()
     {
-        if (!bus_.ok()) return "NOT POSSIBLE ON THIS MPC";
+        if (!bus_.ok()) return "NOT POSSIBLE HERE";
         // All Stegs that run feed the returns, also one whose track is muted in the MPC.
-        std::string s = stegs_ > 1 ? std::to_string(stegs_) + " STEGS    " : "";
-        for (int k = 0; k < SendBus::kSends; ++k) s += std::to_string(k + 1) + (sendSeen_[k] ? ": OK" : ": --") + (k < 2 ? "    " : "");
+        std::string s = stegs_ > 1 ? std::to_string(stegs_) + " STEGS   " : "";
+        for (int k = 0; k < SendBus::kSends; ++k) s += std::to_string(k + 1) + (sendSeen_[k] ? ": OK" : ": --") + (k < 2 ? "   " : "");
         return s;
     }
     std::string midiText()
@@ -2501,7 +3231,7 @@ private:
             {
                 case nNoSteps: std::snprintf(b, sizeof b, "NO STEPS YET"); break;
                 case nAllUsed: std::snprintf(b, sizeof b, "ALL %d PATTERNS ARE USED", (int)kPatterns); break;
-                case nOpened: std::snprintf(b, sizeof b, "PATTERN %d IS NOW HERE", patSel_ + 1); break;
+                case nOpened: std::snprintf(b, sizeof b, "%s IS NOW HERE", patternName(patSel_).c_str()); break;
                 case nStepCopied: std::snprintf(b, sizeof b, n == 1 ? "STEP COPIED" : "%d STEPS COPIED", n); break;
                 case nStepPasted: std::snprintf(b, sizeof b, n == 1 ? "STEP PASTED" : "%d STEPS PASTED", n); break;
                 case nNoStep: std::snprintf(b, sizeof b, "HOLD A STEP AND TAP COPY FIRST"); break;
@@ -2599,6 +3329,7 @@ private:
     }
     // LFO page: the texts of the rows, and what the keys show. Called ten times a second.
     std::string drumName(int track, size_t max) { return track == 0 ? "ALL DRUMS" : std::to_string(track) + "  " + trackName(track - 1, max); }
+    static std::string signedText(int v) { return (v > 0 ? "+" : "") + std::to_string(v) + " %"; }
     void showLfos()
     {
         uint32_t used = 0;
@@ -2619,8 +3350,8 @@ private:
             showIfNew(kModState1 + r, i >= n ? 0.0f : i == sel ? 2.0f : 1.0f);
             const Mod m = unpackMod(mod_[std::min(i, kMods - 1)]);
             say(kModFrom1 + r, i < n ? "LFO " + std::to_string(m.lfo + 1) : " ");
-            say(kModTo1 + r, i < n ? drumName(m.track, 24) + " :  " + goalName(m.goal) : n == 0 && r == 0 ? "ADD connects LFO " + std::to_string(lfoSel_ + 1) + " to drum " + std::to_string(track_ + 1) : " ");
-            say(kModBy1 + r, i < n ? (m.depth > 0 ? "+" : "") + std::to_string(m.depth) + " %" : " ");
+            say(kModTo1 + r, i < n ? drumName(m.track, 24) + " :  " + goalName(m.goal) : sel < 0 && i == n ? "ADD connects LFO " + std::to_string(lfoSel_ + 1) + " to drum " + std::to_string(track_ + 1) : " ");
+            say(kModBy1 + r, i < n ? signedText(m.depth) + (m.offset ? "     OFFSET " + signedText(m.offset) : "") : " ");
         }
     }
     void say(int note, double t) { layNote_ = note; layNoteAt_ = t; }
@@ -2719,7 +3450,7 @@ private:
             int slot = 0;
             while (slot < kPatterns && patBars_[slot] > 0) ++slot;
             if (slot == kPatterns) note_ = nAllUsed;
-            else if (Pattern* p = patternFromTracks()) { putPattern(slot, p); patSel_ = slot; created_ = slot + 1; note_ = nNone; note_ = nMade; }
+            else if (Pattern* p = patternFromTracks()) { giveName(slot, ""); putPattern(slot, p); patSel_ = slot; created_ = slot + 1; note_ = nNone; note_ = nMade; }
             else note_ = nNoSteps;
         }
         // EDIT, UPDATE and DELETE, and another Q-Link layout, replace something, so they ask first.
@@ -2733,7 +3464,7 @@ private:
             show(kAsk, 0.0f);
             if (k == 1) toEdit_ = slot + 1;
             else if (k == 2) { if (Pattern* p = patternFromTracks()) { putPattern(slot, p); songView(); } }
-            else if (k == 3) { putPattern(slot, nullptr); dropped_ = slot + 1; }
+            else if (k == 3) { putPattern(slot, nullptr); giveName(slot, ""); dropped_ = slot + 1; }
             else
             {
                 int l[kSlots];
@@ -2756,8 +3487,8 @@ private:
             showIfNew(kPartState1 + i, k >= n ? 0.0f : 1.0f + (k == sel ? 1.0f : 0.0f) + (k == play ? 2.0f : 0.0f));
             showIfNew(kPartLoopState1 + i, k >= n ? 0.0f : part_[k] >> 31 & 1 ? 2.0f : 1.0f);
         }
-        const uint32_t mutes = sel >= 0 && sel < n ? unpackPart(part_[sel]).mutes : 0;
-        for (int t = 0; t < kTracks; ++t) showIfNew(kMuteState1 + t, sel < 0 ? 0.0f : mutes >> t & 1 ? 2.0f : 1.0f);
+        const Part chosen = sel >= 0 && sel < n ? unpackPart(part_[sel]) : Part{0, 1, 0};
+        for (int t = 0; t < kTracks; ++t) showIfNew(kMuteState1 + t, sel < 0 ? 0.0f : (float)muteLook(chosen, t));
     }
     void workerLoop()
     {
@@ -2766,7 +3497,7 @@ private:
         for (int t = 0; t < kTracks; ++t) { chokeSeen_[t] = -1; for (int p : {(int)kDrumState1, (int)kMixOf1, (int)kUsed1}) dirty_[p + t] = true; }
         for (int g = 0; g < kGroups; ++g) dirty_[kGroupKey1 + g] = true;
         dirty_[kMix] = true;
-        double lastBeat = 0.0, lastBars = 0.0, lastSend = 0.0, lastLfos = 0.0, noteAt = 0.0;
+        double lastRec = 0.0, lastRecText = 0.0, lastBeat = 0.0, lastBars = 0.0, lastSend = 0.0, lastLfos = 0.0, noteAt = 0.0;
         uint32_t sendCount[SendBus::kSends] = {};
         int lens[kTracks] = {};
         uint32_t lastBeats = 0;
@@ -2793,6 +3524,12 @@ private:
             if (previewing_ && t - browseSeenAt_ > 1500.0) { previewing_ = false; addJob({Job::Quiet, 0, {}}); }   // another page is open
             patternJobs(t);
             layoutJobs(t);
+            nameJobs(t);
+            const bool recPage = t - recSeenAt_ < 1200.0;
+            recPage_ = recPage;
+            if (tapped(kRecUndo) && recState_ == rReady) addJob({Job::Undo, 0, {}});
+            if (recPage && t - lastRec >= 40.0) { lastRec = t; showRecord(); }
+            if (t - lastRecText >= (recPage ? 100.0 : 400.0)) { lastRecText = t; bump(kRecText); bump(kNameText); bump(kPatNameText); }
             if (const uint32_t c = songCount_, where = (uint32_t)(playPart_ * 1000 + playPartBar_); c != lastSong || where != lastWhere)
             {
                 if (c != lastSong) for (int i = 0; i < kSongRows; ++i) { bump(kPatText1 + i); bump(kPatInfo1 + i); bump(kPartText1 + i); bump(kPartInfo1 + i); }
@@ -2841,10 +3578,10 @@ private:
             // The heart monitor on TRACKS beats with each hit of drum 1: 30 ms for each picture, the first one is the flat line.
             if (const uint32_t c = beats_; c != lastBeats) { lastBeats = c; beatAt = t; }
             const int picture = 1 + (int)((t - beatAt) / 30.0);
-            const bool there = t - seenAt_ < 1200.0 && !songPage() && !layoutPage();
+            const bool there = t - seenAt_ < 1200.0 && !songPage() && !layoutPage() && !recPage;
             showIfNew(kSongLight, playPart_ < 0 ? 0.0f : songBeat_ == 0 ? 2.0f : 1.0f);   // SONG blinks at half the tempo: a beat bright, a beat dim
             showIfNew(kBeat, there && t - beatAt < 1000.0 && picture < kBeatFrames ? (float)picture : 0.0f);
-            for (int p : {(int)kBeat, (int)kTrack, (int)kCursor}) if (dirty_[p].exchange(false, std::memory_order_acq_rel)) { notifyHostParameterChanged(p); ++sent; }
+            for (int p : {(int)kBeat, (int)kTrack, (int)kCursor, (int)kRecState, (int)kRecLeft, (int)kRecRight}) if (dirty_[p].exchange(false, std::memory_order_acq_rel)) { notifyHostParameterChanged(p); ++sent; }
             for (int i = 0; i < kNumParams && sent < 10 && !quit_; ++i)
             {
                 const int p = (next + i) % kNumParams;
@@ -2913,8 +3650,11 @@ private:
     }
     uint32_t colourOf(int s, uint32_t held)
     {
-        if (songPage())   // the mutes of the chosen part: red = muted
-            return partSel_ < 0 ? 0 : part_[partSel_] >> s & 1 ? PadLights::rgb(90, 0, 0) : PadLights::rgb(0, 40, 24);
+        if (songPage())   // the mutes of the chosen part: red = muted, yellow = solo
+        {
+            static const uint32_t looks[] = {0, PadLights::rgb(0, 40, 24), PadLights::rgb(90, 0, 0), PadLights::rgb(90, 64, 0), PadLights::rgb(0, 5, 3)};
+            return partSel_ < 0 ? 0 : looks[muteLook(unpackPart(part_[partSel_]), s)];
+        }
         const bool here = getInt(kPlayhead) == s + 1;
         const Step& st = cur(s);
         const int at = bar_ * kSteps + s, len = lengthOf(track_);
@@ -2960,7 +3700,7 @@ private:
     long long earlyAt_[kTracks] = {};                   // which step of a drum had its turn early; reset() sets it to none
     // The Q-Links: which parameter each slot turns (see target()), what the plugin knows of the slot, and the page LAYOUT.
     std::atomic<int> slot_[kSlots] = {}, place_{0}, layNote_{0};
-    float slotSeen_[kSlots] = {}, slotWrote_[kSlots] = {}, slotMoved_[kSlots] = {};
+    float slotSeen_[kSlots] = {}, slotHost_[kSlots] = {}, slotWrote_[kSlots] = {}, slotMoved_[kSlots] = {};
     long long slotAt_[kSlots] = {};
     int wasLayer_ = 0, newLayout_[kSlots] = {};
     std::atomic<bool> layoutIn_{false};
@@ -3009,13 +3749,26 @@ private:
     Sent sent_[16][128];
     std::atomic<double> backAt_{-1e9};
 
-    Voice voices_[kTracks * 2];
-    int lane_[kTracks] = {};
+    Voice voices_[kTracks * 2 + 2];                    // two for each drum, the last two for the drum that is chosen while Steg plays
+    long long cueLeft_ = 0, padHitAt_ = -1000000;
+    int padHit_ = -1, padDrum_ = 0;
+    float duck_ = 1.0f;
+    int lane_[kTracks + 1] = {};
     float smooth_[kTracks] = {}, open_ = 1.0f, vol_ = 0.0f;
     Roll rolls_[kTracks];
     SendBus bus_;
     std::atomic<bool> sendSeen_[SendBus::kSends] = {};
     std::atomic<int> stegs_{0};                         // how many run and write to the sends
+    Copy copy_[kCopies];                               // audio thread: the stretched copies
+    Sound* old_[kOld] = {};
+    std::atomic<Order*> order_{nullptr}, orderDone_{nullptr};
+    std::atomic<const Sound*> seen_[kTracks] = {}, inUse_[kTracks] = {};
+    std::atomic<float> bpm_{120.0f};
+    static constexpr size_t kCopyBytes = 160u << 20;
+    std::thread stretcher_;
+    CountIn countIn_;
+    bool wasPlaying_ = false;
+    int autoBars_ = 1;
     Sound* sound_[kTracks] = {};
     std::atomic<Sound*> pending_[kTracks] = {};
     Sound* trial_[kTracks] = {};                        // sounds that are only being tried out
@@ -3030,7 +3783,7 @@ private:
     // The LFOs and what they move
     std::atomic<uint32_t> lfo_[kLfos] = {}, mod_[kMods] = {};
     std::atomic<int> modCount_{0}, lfoSel_{0}, modSel_{-1}, modTop_{0};
-    int lfoKnob_[4] = {0, 7, 0, 0}, modKnob_[4] = {1, 0, 0, 0};
+    int lfoKnob_[4] = {0, 7, 0, 0}, modKnob_[5] = {1, 0, 0, 0, 0};
     double time_ = 0.0, hitAt_[kTracks] = {};           // the start of this block in steps, and of each drum's last hit
     uint32_t hitNo_[kTracks] = {}, plays_ = 0;
     std::mutex lfoM_;
@@ -3055,6 +3808,30 @@ private:
     std::atomic<double> seenAt_{-1e9};
     std::atomic<bool> quit_{false};
     PadLights lights_;
+    // The page RECORD: what the audio thread does with the input, the recording itself, and the sound from before
+    enum { rReady, rWaits, rRuns, rEnds, rSaving };
+    static constexpr int kRecBlock = 4096, kRecBefore = 256;
+    static constexpr float kRecFrom = 0.02f;            // BY SOUND begins at -34 dB
+    struct Undo { int track = -1; Source other; std::string here; float trim[3] = {0, 1, 0}; bool back = false; };
+    RecIn recIn_;
+    std::atomic<Take*> take_{nullptr};
+    std::atomic<int> recState_{rReady}, recTrack_{0};
+    std::atomic<uint32_t> recLen_{0};
+    std::atomic<bool> recPage_{false}, recMonitor_{false}, recHears_{false}, recPlays_{false};
+    std::atomic<float> recLevel_[2] = {}, recPlace_{0.0f}, look_[kColumns] = {}, lookSeconds_{0.0f};
+    std::atomic<uint64_t> trim_{0};
+    std::atomic<double> recSeenAt_{-1e9}, recSaidAt_{-1e9};
+    long long recBarAt_ = -1;                           // audio thread, down to recFall_
+    int recIdle_ = 1 << 20, recPastAt_ = 0;
+    float recNow_[2][kRecBlock] = {}, recPast_[2][kRecBefore] = {}, recTop_[2] = {}, recFall_ = 0.9999f, recGain_ = 1.0f;
+    uint32_t lookId_ = 0;                               // loader only
+    std::string recSays_;
+    std::atomic<uint64_t> patName_[kPatterns][kNameWords] = {};
+    std::atomic<double> nameSeenAt_{-1e9}, patNameSeenAt_{-1e9};
+    int nameOf_ = -1;                                   // worker: the drum that gets a name, or kPatternNames + the pattern
+    std::string nameOld_;
+    std::atomic<bool> nameFresh_{true};                 // nothing typed yet
+    Undo undo_;                                         // with sourceM_
     std::thread worker_, loader_;
 };
 

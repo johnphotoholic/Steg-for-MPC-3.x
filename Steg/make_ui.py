@@ -272,7 +272,7 @@ button("more.png", 50, 44, "+", 28)
 button("paste.png", 128, 72, "PASTE", 23)
 button("copy.png", 128, 72, "COPY", 23)
 strip("stepcopy.png", [key(128, 72, "STEP\nCOPY", 21), key(128, 72, "STEP\nCOPY", 21, ink=ON + (255,), lit=True)])
-tracks.append({"image": "stepcopy.png", "param": "Step Copy", "frames": 2, "x": 597, "y": 372, "w": 128, "h": 72})
+tracks.append({"image": "stepcopy.png", "param": "Step Copy", "frames": 2, "x": 466, "y": 372, "w": 128, "h": 72})
 for name, text in (("follow", "FOLLOW"), ("fullvel", "FULL VEL")):
     strip(name + ".png", [key(128, 72, text, 23), key(128, 72, text, 23, ink=ON + (255,), lit=True)])
 halves = []
@@ -302,7 +302,7 @@ for state in range(3):   # MUTE | SOLO of the chosen drum
     mixes.append(im)
 strip("mix.png", mixes)
 strip("length.png", [key(128, 72, "LENGTH", 23), key(128, 72, "LENGTH", 23, cap=(206, 124, 16), ink=(255, 255, 255, 255))])
-for name, text in (("midionly", "MIDI ONLY"), ("classic", "CLASSIC PADS")):
+for name, text in (("midionly", "MIDI ONLY"), ("classic", "CLASSIC PADS"), ("learn", "LEARN PADS"), ("padsound", "PAD SOUND")):
     strip(name + ".png", [key(246, 54, text, 24), key(246, 54, text, 24, ink=ON + (255,), lit=True)])
 RED_CAP, GREEN = dict(cap=(176, 34, 34), ink=(255, 255, 255, 255)), dict(cap=LIT, ink=(255, 255, 255, 255), frame=(84, 232, 172))
 strip("clearall.png", [key(128, 72, "CLEAR\nALL", 21), key(128, 72, "SURE?", 23, **RED_CAP)])
@@ -314,6 +314,8 @@ for name, i in (("copy", 0), ("paste", 1), ("mix", 3), ("follow", 4), ("alltrack
     e = {"image": name + ".png", "x": 466 + 269 * (i % 3), "y": 372 + 82 * (i // 3), "w": 259, "h": 72}
     if i in (0, 1):
         e["w"] = 128
+    if i == 0:
+        e["x"] = 597   # beside PASTE
     if i == 3:
         e.update(param="Mix", frames=3)
     if i > 3:
@@ -402,6 +404,62 @@ sounds += [{"image": "up.png", "x": 893, "y": 45, "w": 368, "h": 60}, {"image": 
            {"image": "prev2.png", "x": 893, "y": 396, "w": 179, "h": 60}, {"image": "next2.png", "x": 1082, "y": 396, "w": 179, "h": 60}]
 
 
+# RECORD: the drums as on TRACKS, on the right the input, the picture of the sound, and what to do with it
+panel("panel_record.png", [(8, 3, 442, 617), (466, 4, 798, 40), (466, 92, 798, 186), (466, 384, 798, 236)])
+records = [dict(a) for a in tracks if a["image"].startswith(("track", "mixof"))]
+frames = []
+for lit_to in range(25):   # the level: 24 lights of 2 dB, the last two are red
+    im = Image.new("RGBA", (798 * 2, 14 * 2), CLEAR)
+    for i in range(24):
+        c = ((255, 62, 48) if i > 21 else (60, 214, 148)) if i < lit_to else (38, 40, 41)
+        ImageDraw.Draw(im).rounded_rectangle((i * 66.5 + 2, 4, i * 66.5 + 62, 24), 5, fill=c + (255,))
+    frames.append(im.resize((798, 14), Image.LANCZOS))
+strip("meter.png", frames)
+records += [{"image": "meter.png", "param": "Meter " + side, "frames": 25, "x": 466, "y": 52 + 18 * i, "w": 798, "h": 14} for i, side in enumerate(("Left", "Right"))]
+frames = []
+for n in range(48):   # one column of the picture: outside Start and End, inside, and where it plays or records now
+    im = Image.new("RGBA", (8 * K4, 176 * K4), CLEAR)
+    tall = max(1.5, n % 16 / 15 * 84)
+    c = ((70, 84, 78), (84, 232, 172), (255, 246, 220))[n // 16]
+    if n // 16 == 2:
+        ImageDraw.Draw(im).rectangle((3 * K4, 0, 5 * K4, 176 * K4), fill=c + (110,))
+    ImageDraw.Draw(im).rounded_rectangle((1 * K4, (88 - tall) * K4, 7 * K4 - 1, (88 + tall) * K4), 2 * K4, fill=c + (255 if n % 16 or n // 16 else 120,))
+    frames.append(im.resize((8, 176), Image.LANCZOS))
+strip("column.png", frames)
+records += [{"image": "column.png", "param": "Column %d" % (i + 1), "frames": 48, "x": 481 + 8 * i, "y": 97, "w": 8, "h": 176} for i in range(96)]
+RED_INK = (255, 84, 70, 255)
+strip("rec.png", [key(192, 84, "REC", 32, ink=RED_INK, frame=(150, 44, 40)), key(192, 84, "WAITING", 28, cap=(150, 92, 14), ink=(255, 255, 255, 255)),
+                  key(192, 84, "STOP", 32, **RED_CAP), key(192, 84, "STOP NOW", 28, **RED_CAP), key(192, 84, "SAVING", 28)])
+strip("recplay.png", [key(192, 84, "PLAY", 32, ink=ON + (255,), frame=(34, 130, 96)), key(192, 84, "STOP", 32, cap=LIT, ink=(255, 255, 255, 255), frame=(84, 232, 172))])
+strip("recundo.png", [key(192, 84, "UNDO", 30, ink=(84, 84, 86, 255)), key(192, 84, "UNDO", 30), key(192, 84, "REDO", 30)])
+strip("recmonitor.png", [key(204, 60, "MONITOR", 26), key(204, 60, "MONITOR", 26, ink=ON + (255,), lit=True)])
+button("recname.png", 192, 84, "NAME", 30)
+records += [{"image": "recmonitor.png", "param": "Monitor State", "frames": 2, "x": 1046, "y": 545, "w": 204, "h": 60}, {"image": "recname.png", "x": 1072, "y": 288, "w": 192, "h": 84}]
+for x, name, param, n in ((466, "rec", "Record State", 5), (668, "recplay", "Record Plays", 2), (870, "recundo", "Undo State", 3)):
+    records.append({"image": name + ".png", "param": param, "frames": n, "x": x, "y": 288, "w": 192, "h": 84})
+
+# NAME: a keyboard for the name of the chosen drum's sound; make_skin.py reads the places of its keys from here
+panel("panel_name.png", [(17, 8, 926, 70)])
+names = []
+def name_key(n, text, x, y, w, h=80, size=32, **more):
+    strip("name%s.png" % n, [key(w, h, text, size, **more)])
+    names.append({"image": "name%s.png" % n, "x": x, "y": y, "w": w, "h": h})
+for i, text in enumerate(("Kick", "Snare", "Hat", "Clap", "Perc", "Bass", "Vox", "Loop")):
+    name_key(38 + i, text, 17 + 157 * i, 90, 150, 68, 26, cap=(22, 52, 42), ink=(200, 240, 222, 255))
+for i, c in enumerate("1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM"):
+    name_key(i + 1, c, 17 + 125 * (i % 10), 172 + 88 * (i // 10), 118)
+name_key("DELETE", "DELETE", 17 + 125 * 7, 172 + 88 * 3, 368, size=27)
+name_key("SPACE", "SPACE", 17, 530, 618, 84, 27)
+name_key("CLEAR", "CLEAR", 642, 530, 243, 84, 27)
+name_key("OLD", "OLD NAME", 892, 530, 368, 84, 27)
+name_key("DONE", "DONE", 955, 8, 305, 70, 28, **GREEN)
+# RENAME: the same keyboard for a pattern, with other whole words
+pattern_names = names[8:]
+for i, text in enumerate(("Intro", "Verse", "Chorus", "Bridge", "Break", "Build", "Drop", "Outro")):
+    strip("patname%d.png" % (38 + i), [key(150, 68, text, 26, cap=(22, 52, 42), ink=(200, 240, 222, 255))])
+    pattern_names.append({**names[i], "image": "patname%d.png" % (38 + i)})
+
+
 # M GROUPS: the 8 mute groups on top, below them the 16 drums
 panel("panel_groups.png", [])
 groups = []
@@ -443,6 +501,8 @@ for i in range(6):
     place("pat_row.png", 21, 52 + 57 * i, 376, 54, param="Pattern State %d" % (i + 1), frames=3)
     place("part_row.png", 422, 52 + 57 * i, 836, 54, param="Part State %d" % (i + 1), frames=5)
     place("loop.png", 1194, 56 + 57 * i, 58, 46, param="Part Loop State %d" % (i + 1), frames=3)
+button("patrename.png", 125, 68, "RENAME", 22)
+place("patrename.png", 15, 556, 125, 68)
 button("add.png", 388, 72, "ADD TO SONG", 27, **GREEN)
 place("add.png", 15, 404, 388, 72)
 for i, name in enumerate(("EDIT", "UPDATE", "DELETE")):   # the frames of Ask: nothing, edit, update, delete, standard, factory
@@ -456,16 +516,17 @@ for name, text, x, w, size in (("less", "-", 512, 58, 34), ("more", "+", 670, 58
 place("part_less.png", 740, 404, 58, 72); place("part_more.png", 898, 404, 58, 72)   # its swing
 for i in range(16):
     n = dict(tx=20 if i < 9 else 24, ty=21)
-    strip("mute%d.png" % (i + 1), [key(102, 68, cap=(27, 27, 29)), key(102, 68, str(i + 1), 23, light=ON, at=(84, 20), glow=True, **n), key(102, 68, str(i + 1), 23, light=(255, 62, 48), at=(84, 20), glow=True, **n)])
-    place("mute%d.png" % (i + 1), 416 + int(106.6 * (i % 8)), 484 + 72 * (i // 8), 102, 68, param="Mute State %d" % (i + 1), frames=3)
+    strip("mute%d.png" % (i + 1), [key(102, 68, cap=(27, 27, 29)), key(102, 68, str(i + 1), 23, light=ON, at=(84, 20), glow=True, **n), key(102, 68, str(i + 1), 23, light=(255, 62, 48), at=(84, 20), glow=True, **n),
+                                       key(102, 68, str(i + 1), 23, light=(255, 210, 50), at=(84, 20), glow=True, **n), key(102, 68, str(i + 1), 23, ink=(96, 96, 99, 255), light=(44, 46, 48), at=(84, 20), **n)])
+    place("mute%d.png" % (i + 1), 416 + int(106.6 * (i % 8)), 484 + 72 * (i // 8), 102, 68, param="Mute State %d" % (i + 1), frames=5)
 
 
 # LAYOUT: the 16 places of a layer on top, below them all parameters (in groups, not in the order of their numbers)
 panel("panel_layout.png", [])
 PICKS = ["Volume", "Pan", "Velocity", "Tune", "Attack", "Decay", "Start", "End", "Reverse", "Cutoff", "Reso", "Filter Type", "Filter Env", "Env Decay",
-         "Drive", "Bits", "Sample Rate", "Send 1", "Send 2", "Send 3", "Bar", "Length", "Ratchets", "Ramp", "Micro Timing", "Probability", "Condition", "Drum Speed", "Swing", "FREE"]
+         "Drive", "Bits", "Sample Rate", "Send 1", "Send 2", "Send 3", "Bar", "Length", "Ratchets", "Ramp", "Micro Timing", "Probability", "Condition", "Drum Speed", "Swing", "Stretch", "FREE"]
 NUMBERS = ["FREE", "Bar", "Tune", "Attack", "Decay", "Velocity", "Send 1", "Send 2", "Send 3", "Length", "Ratchets", "Ramp", "Start", "Volume", "Pan", "Cutoff", "Reso",
-           "Probability", "Condition", "Filter Type", "Filter Env", "Env Decay", "Drive", "Bits", "Sample Rate", "End", "Reverse", "Micro Timing", "Drum Speed", "Swing"]   # as in target() in Steg.cpp
+           "Probability", "Condition", "Filter Type", "Filter Env", "Env Decay", "Drive", "Bits", "Sample Rate", "End", "Reverse", "Micro Timing", "Drum Speed", "Swing", "Stretch"]   # as in target() in Steg.cpp
 
 
 def keys(*images):
@@ -551,11 +612,15 @@ ui = {"kit": {"accent": "ff3fcf98"}, "qlinkGroups": "rows", "pages": [
     {"name": "Q-LINKS 2", "background": "panel.png", "controls": [], "art": keys("keys1.png", "keys2_on.png", "keys3.png")},
     {"name": "LAYOUT", "background": "panel_layout.png", "controls": [], "art": layout},
     {"name": "SOUNDS", "background": "panel_sounds.png", "controls": [], "art": sounds},
+    {"name": "RECORD", "background": "panel_record.png", "controls": knobs(("Input", W), ("Starts", W)), "art": records},
+    {"name": "RENAME", "background": "panel_name.png", "controls": [], "art": pattern_names},
+    {"name": "NAME", "background": "panel_name.png", "controls": [], "art": names},
     {"name": "M GROUPS", "background": "panel_groups.png", "controls": [], "art": groups},
     # one knob, so that the SDK makes this kind; make_skin.py takes it away and adds its own
     {"name": "LFO", "background": "panel_lfo.png", "controls": knobs(("Depth", K)), "art": lfos},
     # make_skin.py moves these controls into the four fields of the page
-    {"name": "SETUP", "background": "panel_setup.png", "controls": knobs(("Master", K), ("Restart", K), NONE, NONE, ("Learn Pads", W), ("Pad Lights", W), ("Send Test", W), ("MIDI Out", W)),
-     "art": [{"image": "midionly.png", "param": "MIDI Only", "frames": 2, "x": 974, "y": 372, "w": 246, "h": 54}, {"image": "classic.png", "param": "Classic Pads", "frames": 2, "x": 974, "y": 430, "w": 246, "h": 54}]},
+    {"name": "SETUP", "background": "panel_setup.png", "controls": knobs(("Master", K), ("Restart", K), ("Count-In", W), NONE, NONE, ("Pad Lights", W), NONE, ("MIDI Out", W)),
+     "art": [{"image": "midionly.png", "param": "MIDI Only", "frames": 2, "x": 974, "y": 372, "w": 246, "h": 54}, {"image": "classic.png", "param": "Classic Pads", "frames": 2, "x": 974, "y": 430, "w": 246, "h": 54},
+             {"image": "padsound.png", "param": "Pad Sound", "frames": 2, "x": 362, "y": 415, "w": 246, "h": 54}, {"image": "learn.png", "param": "Learn Pads", "frames": 2, "x": 667, "y": 91, "w": 246, "h": 54}]},
 ]}
 json.dump(ui, open(os.path.join(HERE, "ui.json"), "w"), indent=1)

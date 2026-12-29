@@ -73,6 +73,11 @@ public:
         std::lock_guard<std::mutex> g(m_);
         path_ = path; list_.swap(list); top_ = 0; sel_ = -1; open_ = true;
     }
+    void changed(const std::string& folder)   // a file there is new or has another name
+    {
+        { std::lock_guard<std::mutex> g(m_); if (path_ != folder) return; }
+        open(folder);
+    }
     // Looks into one more file of the list. Returns 0 if there is nothing left to do, 2 if the list looks different now.
     int lookOn()   // loader thread, as open()
     {

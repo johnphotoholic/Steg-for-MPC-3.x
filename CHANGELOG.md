@@ -1,5 +1,27 @@
 # Changes
 
+## 1.1.0 (29 December 2026)
+
+New:
+
+- **RECORD:** sample straight onto a drum, from the MPC's inputs or from another track. With level meters, a picture of the wave, Gain, UNDO and MONITOR. It uses Steg Send in its new Mode RECORD.
+- **Stretch:** the part of a sample between Start and End lasts exactly 1/2 beat up to 4 bars, at the MPC's tempo and without changing its pitch. For each drum, or for a single step.
+- **Names:** a keyboard on the screen names your sounds and your patterns.
+- **Solo in the song:** a drum of a song part can be muted or solo.
+- **Count-In:** Steg waits for the MPC's count-in when you record.
+- **PAD SOUND:** hear a drum when you set its steps, as hard as you hit the pad.
+- Choose a drum or load a sample while Steg plays: you hear it once, and the rest gets quieter for a moment.
+- **Offset** for each LFO connection.
+
+Better:
+
+- Start and End go to the next zero crossing, and every sound ends with a short fade, so nothing clicks.
+- The bar knob no longer stops on the way.
+- On the LFO page, a tap on an LFO also chooses its own connection.
+- SETUP is tidier, COPY is beside PASTE, and Steg Send is green like Steg.
+
+Projects from 1.0.6 open in 1.1.0. Before you go back to an older version, keep a copy of your project: older versions don't know Stretch, names and solo.
+
 ## 1.0.6 (28 December 2026)
 
 First public release, with Steg Send 1.0.6.

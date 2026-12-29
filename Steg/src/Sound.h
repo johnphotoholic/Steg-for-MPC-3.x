@@ -7,6 +7,7 @@
 #include "dsp/wav.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <string>
 #include <sys/stat.h>
@@ -18,7 +19,35 @@ struct Sound
     double rate = 44100.0;
     float tune = 0.0f, gainL = 1.0f, gainR = 1.0f;
     int group = 0;
+    const uint32_t id = next();        // never used twice, so a stretched copy knows its sample
+    static uint32_t next() { static std::atomic<uint32_t> n{0}; return ++n; }
 };
+
+// The place next to `at` where the wave goes through zero: a sample that begins or ends there doesn't click. Within 25 ms, half a
+// wave of 20 Hz; if there is none, `at` stays.
+inline size_t zeroNear(const Sound& s, double at)
+{
+    const long n = (long)s.l.size(), i = std::lround(at), far = (long)(s.rate * 0.025);
+    if (i <= 0) return 0;
+    if (i >= n) return (size_t)n;
+    auto f = [&](long j) { return s.r.empty() ? s.l[(size_t)j] : s.l[(size_t)j] + s.r[(size_t)j]; };
+    auto zero = [&](long j) { return j > 0 && j < n && (f(j) == 0.0f || (f(j - 1) < 0.0f) != (f(j) < 0.0f)); };   // between j - 1 and j
+    for (long d = 0; d <= far; ++d)
+        for (const long j : {i - d, i + d})
+            if (zero(j)) return (size_t)(std::fabs(f(j - 1)) < std::fabs(f(j)) ? j - 1 : j);
+    return (size_t)i;
+}
+struct Cut { size_t from = 0, to = 0; };
+inline Cut cutAt(const Sound& s, double from, double to)
+{
+    const Cut c{zeroNear(s, from), zeroNear(s, to)};
+    return c.to >= c.from + 64 ? c : Cut{(size_t)std::max(0.0, from), (size_t)std::min((double)s.l.size(), std::max(to, from + 1.0))};
+}
+inline Cut cutOf(const Sound& s, float start, float end)   // the part from Start to End, both in percent
+{
+    const double size = (double)s.l.size(), from = start * 0.01 * 0.99 * size;
+    return cutAt(s, from, std::max(end * 0.01 * size, from + 0.01 * size));
+}
 
 // What a project remembers about a track's sound.
 struct Source

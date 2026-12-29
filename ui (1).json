@@ -1,6 +1,0 @@
-{
- "kit": { "accent": "ff3fcf98" },
- "pages": [
-  { "name": "SEND", "controls": [ { "param": "Mode", "widget": "switch" }, { "param": "Monitor", "widget": "switch" }, { "param": "Send", "widget": "switch" }, { "param": "Level", "widget": "knob" } ] }
- ]
-}

@@ -25,6 +25,7 @@
 
 #include <array>
 #include "mpc_plugin.h"
+#include "Beats.h"
 #include "Browser.h"
 #include "MidiOut.h"
 #include "PadLights.h"
@@ -38,6 +39,7 @@
 #include <sys/stat.h>
 #include <chrono>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -45,7 +47,7 @@
 class Steg : public mpc::Plugin
 {
 public:
-    static constexpr int kSteps = 16, kTracks = 16, kBeatFrames = 20, kColumns = 96, kMeter = 24, kLetters = 37, kNameKeys = 45, kBarMax = 128, kGroup = 16, kGroups = 8, kPatterns = 32, kParts = 64, kSongRows = 6, kSlots = 32, kPlaces = 16, kTargets = 31, kFirstTargets = 28, kSpeeds = 8, kLfos = 8, kWaves = 8, kMods = 32, kModRows = 5, kGoals = 26, kLenMax = kBarMax * kSteps;
+    static constexpr int kSteps = 16, kTracks = 16, kBeatFrames = 20, kColumns = 96, kMeter = 24, kLetters = 37, kNameKeys = 45, kBarMax = 128, kGroup = 16, kGroups = 8, kPatterns = 32, kParts = 64, kSongRows = 6, kSlots = 32, kPlaces = 16, kTargets = 31, kFirstTargets = 28, kSpeeds = 8, kLfos = 8, kWaves = 8, kMods = 32, kModRows = 5, kBtRows = 10, kGrRows = 5, kGoals = 26, kLenMax = kBarMax * kSteps;
     // The numbers are permanent: projects and the screen pages use them. New ones go at the end.
     enum
     {
@@ -70,7 +72,12 @@ public:
         kModAdd = kModState1 + kModRows, kModRemove, kModPrev, kModNext, kPartLoop1, kPartLoopState1 = kPartLoop1 + kSongRows, kBeat = kPartLoopState1 + kSongRows,
         kSpeed, kSwing, kSpeedText, kSwingText, kSlower, kFaster, kSwingLess, kSwingMore, kPartSwing, kPartSwingLess, kPartSwingMore, kNoteInfo, kPick29, kPick30, kPickState29, kPickState30, kClassic, kSongLight, kModOffset, kCountIn, kStretch, kPick31, kPickState31, kPadSound,
         kRec, kRecPlay, kRecUndo, kRecInput, kRecBegin, kRecState, kRecPlays, kRecUndoState, kRecLeft, kRecRight, kRecText, kColumn1, kRecMonitor = kColumn1 + kColumns, kRecMonitorState, kRecGain,
-        kNameKey1, kNameSpace = kNameKey1 + kNameKeys, kNameDelete, kNameClear, kNameOld, kNameText, kPatNameText, kNumParams
+        kNameKey1, kNameSpace = kNameKey1 + kNameKeys, kNameDelete, kNameClear, kNameOld, kNameText, kPatNameText, kAllExpansions, kDrives, kListKind, kCover1, 
+        kBtStyleWheel = kCover1 + Browser::kRows, kBtWheel, kBtStyleRow1, kBtRow1 = kBtStyleRow1 + kBtRows, kBtStyleState1 = kBtRow1 + kBtRows, kBtState1 = kBtStyleState1 + kBtRows,
+        kBtStyleText1 = kBtState1 + kBtRows, kBtText1 = kBtStyleText1 + kBtRows, kBtInfo1 = kBtText1 + kBtRows, kGrText1 = kBtInfo1 + kBtRows, kGrInfo1 = kGrText1 + kGrRows,
+        kBtStylePrev = kGrInfo1 + kGrRows, kBtStyleNext, kBtPrev, kBtNext, kBtPlay, kBtPlays, kBtLoad, kBtNew, kBtSave, kBtDelete, kBtAsk, kBtText, kBtMissing, kBtNameText,
+        kGrWheel, kGrRow1, kGrState1 = kGrRow1 + kGrRows, kGrPrev = kGrState1 + kGrRows, kGrNext, kGrSave, kGrDelete, kGrAsk, kGrText, kGrNameText, kGrPress,
+        kGrName1, kGrAmount = kGrName1 + kTracks, kGrDepth1, kGrVel1 = kGrDepth1 + kTracks, kGrTime1 = kGrVel1 + kSteps, kNumParams = kGrTime1 + kSteps
     };
     // The Q-Links 1 to 16 have the numbers that their parameters had up to 0.6: the MPC keeps the numbers of its knobs with the
     // project, so in an old one the knobs find the layout too. Those parameters took the free places in the row of the slots.
@@ -100,7 +107,7 @@ public:
         i.name = "Steg";
         i.vendor = "yourmind music";
         i.uniqueId = MPC_FOURCC('M', 'g', 'I', 'l');   // == "uid" in plugin.json
-        i.version = 1100;
+        i.version = 1120;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -352,6 +359,54 @@ public:
         addParam(hidden(button("nameold", "Name Old")));
         addParam(hidden(text("nametext", "Name Text")));
         addParam(hidden(text("patnametext", "Pattern Name Text")));
+        addParam(hidden(button("allexpansions", "All Expansions")));
+        addParam(hidden(button("drives", "Drives")));
+        addParam(hidden(choiceParam("listkind", "List Kind", {"expansions", "drives"}, 0)));
+        numbered("cover", "Cover", Browser::kRows, [](const char* id, const char* name) { return intParam(id, name, 0, Covers::kFrames - 1, 0); });
+        // BEATS and GROOVE
+        auto wheel = [](const char* id, const char* name) { return floatParam(id, name, 0.0f, 1.0f, 0.5f); };
+        auto rowState = [](const char* id, const char* name) { return choiceParam(id, name, {"none", "there", "chosen", "playing"}, 0); };
+        addParam(hidden(wheel("btstylewheel", "Style Wheel")));
+        addParam(hidden(wheel("btwheel", "Beat Wheel")));
+        numbered("btstylerow", "Style Row", kBtRows, button);
+        numbered("btrow", "Beat Row", kBtRows, button);
+        numbered("btstylestate", "Style State", kBtRows, rowState);
+        numbered("btstate", "Beat State", kBtRows, rowState);
+        numbered("btstyletext", "Style Text", kBtRows, text);
+        numbered("bttext", "Beat Text", kBtRows, text);
+        numbered("btinfo", "Beat Info", kBtRows, text);
+        numbered("grtext", "Groove Text", kGrRows, text);
+        numbered("grinfo", "Groove Info", kGrRows, text);
+        addParam(hidden(button("btstyleprev", "Styles Back")));
+        addParam(hidden(button("btstylenext", "Styles On")));
+        addParam(hidden(button("btprev", "Beats Back")));
+        addParam(hidden(button("btnext", "Beats On")));
+        addParam(hidden(button("btplay", "Beat Play")));
+        addParam(hidden(boolParam("btplays", "Beat Plays", false)));
+        addParam(hidden(button("btload", "Beat Load")));
+        addParam(hidden(button("btnew", "Beat New Pattern")));
+        addParam(hidden(button("btsave", "Beat Save")));
+        addParam(hidden(button("btdelete", "Beat Delete")));
+        addParam(hidden(choiceParam("btask", "Beat Ask", {"nothing", "load", "delete"}, 0)));
+        addParam(hidden(text("btsays", "Beat Says")));
+        addParam(hidden(text("btmissing", "Beat Missing")));
+        addParam(hidden(text("btnametext", "Beat Name Text")));
+        addParam(hidden(wheel("grwheel", "Groove Wheel")));
+        numbered("grrow", "Groove Row", kGrRows, button);
+        numbered("grstate", "Groove State", kGrRows, rowState);
+        addParam(hidden(button("grprev", "Groove Styles Back")));
+        addParam(hidden(button("grnext", "Groove Styles On")));
+        addParam(hidden(button("grsave", "Groove Save")));
+        addParam(hidden(button("grdelete", "Groove Delete")));
+        addParam(hidden(choiceParam("grask", "Groove Ask", {"nothing", "delete"}, 0)));
+        addParam(hidden(text("grsays", "Groove Says")));
+        addParam(hidden(text("grnametext", "Groove Name Text")));
+        addParam(hidden(button("grpress", "Groove Press")));
+        numbered("grname", "Groove Drum", kTracks, text);
+        addParam(intParam("gramount", "Amount", 0, 100, 100));
+        for (int i = 1; i <= kTracks; ++i) addParam(intParam(("grdepth" + std::to_string(i)).c_str(), ("Groove Drum " + std::to_string(i)).c_str(), 0, 100, 100));
+        for (int i = 1; i <= kSteps; ++i) addParam(intParam(("grvel" + std::to_string(i)).c_str(), ("Groove Vel " + std::to_string(i)).c_str(), -100, 100, 0));
+        for (int i = 1; i <= kSteps; ++i) addParam(intParam(("grtime" + std::to_string(i)).c_str(), ("Groove Time " + std::to_string(i)).c_str(), -50, 50, 0));
         for (int i = 0; i < kLfos; ++i) lfo_[i] = firstLfo(i);
 
         for (int i = 0; i < kSlots; ++i) slot_[i] = layout[i];
@@ -390,6 +445,7 @@ public:
         for (int t = 0; t < kTracks; ++t) { delete sound_[t]; delete pending_[t].load(); delete trial_[t]; delete pendingTrial_[t].load(); }
         delete preview_; delete pendingPreview_.load();
         for (auto& p : pat_) delete p.load();
+        delete beat_.load(); delete beatGiven_;
         for (auto& o : oldPatterns_) delete o.first;
         emptyBin();
         delete take_.load();
@@ -434,6 +490,7 @@ public:
         readSlots();
         readKnobs();
         readTiming();
+        readGroove();
         readScreenSteps();
         readButtons();
         readSelection();
@@ -444,11 +501,12 @@ public:
         showSlots();
         for (int e = 0; e < ctx.numMidiEvents; ++e) handlePad(ctx.midi[e]);
 
-        const mpc::Transport& t = ctx.transport;
+        mpc::Transport t = ctx.transport;
         if (t.tempoValid && t.bpm > 0) bpm_.store((float)t.bpm, std::memory_order_relaxed);
+        const bool alone = ownClock(t, n / ctx.sampleRate);   // a beat is tried out while the MPC stands still
         int done = 0;
         bool plays = false;
-        if (t.playing && t.ppqValid && t.bpm > 0 && !countingIn(t, n / ctx.sampleRate))
+        if (t.playing && t.ppqValid && t.bpm > 0 && (alone || !countingIn(t, n / ctx.sampleRate)))
         {
             plays = true;
             const double inc = t.bpm / 60.0 / ctx.sampleRate;
@@ -485,14 +543,14 @@ public:
             for (int tr = 0; tr < kTracks; ++tr) if (a & (1u << tr)) { rolls_[tr] = Roll(); hitOf(tr, (const Step*)nullptr, rolls_[tr].hit, time_); hitAt_[tr] = time_; ++hitNo_[tr]; startVoice(tr, rolls_[tr].hit, 100.0f, 0.0); playNote(tr, rolls_[tr].hit, 100.0f, 0.25 * sr_); }
         }
         renderTo(ctx, done, n);
-        record(ctx, plays);
+        record(ctx, plays && !alone);
         countNotes(n);
         midi_.blockDone(blockAt_);
         bus_.publish((uint32_t)n);
         clock_ += n; time_ += n / stepFrames_;
 
         int at = 0;
-        const bool own = run_ >= 0 && !songPlays();   // the song plays its patterns, not the steps on TRACKS
+        const bool own = run_ >= 0 && !songPlays() && !beat_.load(std::memory_order_relaxed);   // the song plays its patterns, not the steps on TRACKS
         if (own) at = place(run_ * kTicks + tick_, track_).at;   // where the shown track is; each track can be somewhere else
         if (run_ < 0 || own) { playPart_ = -1; playPartBar_ = 0; }
         const int pos = own ? 1 + at % kSteps : 0, bar = own ? 1 + at / kSteps : 0;
@@ -502,6 +560,21 @@ public:
         if (seen != getInt(kPlayhead)) show(kPlayhead, (float)seen);
         rememberTargets();
         blocks_.fetch_add(1);
+    }
+
+    // The page BEATS plays a beat at its own tempo if the MPC stands still. Otherwise it plays in place of TRACKS, with the MPC.
+    bool ownClock(mpc::Transport& t, double seconds)
+    {
+        const bool alone = beat_.load(std::memory_order_acquire) && !t.playing;
+        const uint32_t start = beatStart_;
+        if (alone != wasAlone_ || (alone && start != beatSeen_)) { dropRolls(); endNotes(); stopClock(); running_ = false; beatPpq_ = 0.0; }
+        wasAlone_ = alone; beatSeen_ = start;
+        if (!alone) return false;
+        countingIn(t, seconds);
+        t.playing = t.ppqValid = t.tempoValid = true; t.recording = false;
+        t.bpm = beatBpm_; t.ppqPos = beatPpq_;
+        beatPpq_ += seconds * t.bpm / 60.0;
+        return true;
     }
 
     // The MPC says "playing" while it still counts in. Steg waits until the recording really begins.
@@ -673,6 +746,12 @@ public:
             case kPatNameText: patNameSeenAt_.store(nowMs()); seenAt_.store(nowMs()); out = patternNameText(); return true;   // the same for RENAME
             case kNameText: nameSeenAt_.store(nowMs()); seenAt_.store(nowMs()); out = nameText(); return true;   // asked for only while NAME is on the screen
             case kRecText: recSeenAt_.store(nowMs()); seenAt_.store(nowMs()); out = recText(); return true;   // asked for only while RECORD is on the screen
+            case kBtText: btSeenAt_.store(nowMs()); seenAt_.store(nowMs()); { std::lock_guard<std::mutex> l(btM_); out = btSays_.empty() ? " " : btSays_; } return true;   // asked for only while BEATS is on the screen
+            case kBtMissing: { std::lock_guard<std::mutex> l(btM_); out = btMissing_.empty() ? " " : btMissing_; return true; }
+            case kGrText: grSeenAt_.store(nowMs()); seenAt_.store(nowMs()); { std::lock_guard<std::mutex> l(btM_); out = grSays_.empty() ? " " : grSays_; } return true;   // the same for GROOVE
+            case kBtNameText: btNameSeenAt_.store(nowMs()); seenAt_.store(nowMs()); out = fileNameText(kFileNames); return true;
+            case kGrNameText: grNameSeenAt_.store(nowMs()); seenAt_.store(nowMs()); out = fileNameText(kFileNames + 1); return true;
+            case kGrAmount: pct(); break;
             case kLightInfo: out = lights_.status(); return true;
             case kSendInfo: out = sendText(); return true;
             case kMidiInfo: out = midiText(); return true;
@@ -724,6 +803,17 @@ public:
                     else { const int m = __builtin_popcount(p.mutes); out = (p.solos ? std::to_string(__builtin_popcount(p.solos)) + " SOLO     " : m ? std::to_string(m) + " MUTED     " : std::string()) + (p.swing ? "SWING " + std::to_string(p.swing) + " %     " : "") + bars(p.bars); }
                     return true;
                 }
+                else if (index >= kBtStyleText1 && index < kBtStylePrev)
+                {
+                    std::lock_guard<std::mutex> l(btM_);
+                    out = rowSays_[index - kBtStyleText1];
+                    if (out.empty()) out = " ";
+                    return true;
+                }
+                else if (index >= kGrName1 && index < kGrName1 + kTracks) { out = trackName(index - kGrName1, 19); return true; }
+                else if (index >= kGrDepth1 && index < kGrDepth1 + kTracks) { if (plain < 0.5f) std::snprintf(b, sizeof b, "OFF"); else pct(); }
+                else if (index >= kGrVel1 && index < kGrVel1 + kSteps) std::snprintf(b, sizeof b, std::fabs(plain) < 0.5f ? "0 %%" : "%+.0f %%", plain);
+                else if (index >= kGrTime1 && index < kGrTime1 + kSteps) { if (std::fabs(plain) < 0.5f) std::snprintf(b, sizeof b, "ON GRID"); else std::snprintf(b, sizeof b, "%s %.0f %%", plain < 0 ? "EARLY" : "LATE", std::fabs(plain)); }
                 else if (index >= kDrumText1 && index < kDrumText1 + kTracks) { const int g = choke_[index - kDrumText1]; out = g > 0 ? "GROUP " + std::to_string(g) : " "; return true; }
                 else if (index >= kRowText1 && index < kRowText1 + Browser::kRows) { out = browser_.rowText(index - kRowText1); return true; }
                 else return false;
@@ -947,8 +1037,12 @@ private:
         if (tapped(kSwingLess)) swing = nextSwing(swing, -1);
         if (tapped(kSwingMore)) swing = nextSwing(swing, 1);
         if (speed == speedShown_ && swing == swingShown_) return;
-        speed_[track_] = mpc::clamp(speed, 0, kSpeeds - 1);
-        swing_[track_] = mpc::clamp(swing, (int)kNoSwing, 75);
+        const bool own = getBool(kOwnLen);                    // the switch: TRACK = the shown drum, ALL = all of them get what was changed
+        for (int t = own ? track_.load() : 0, end = own ? t + 1 : (int)kTracks; t < end; ++t)
+        {
+            if (speed != speedShown_) speed_[t] = mpc::clamp(speed, 0, kSpeeds - 1);
+            if (swing != swingShown_) swing_[t] = mpc::clamp(swing, (int)kNoSwing, 75);
+        }
         showTiming();
     }
     void select(int t, int b)
@@ -1148,13 +1242,9 @@ private:
     void readMix()
     {
         const int m = mix_[track_];
-        // The main encoder pressed in the drum list: mute, and back. A second press right after the first one makes it solo.
-        if (tapped(kMixPress))
-        {
-            const bool again = m == mMute && pressedTrack_ == track_ && (double)(clock_ - mixPressAt_) < 0.5 * sr_;
-            mixPressAt_ = clock_; pressedTrack_ = track_;
-            setMix(m == mOn ? mMute : again ? mSolo : mOn);
-        }
+        // The main encoder pressed in the drum list: mute, solo, on. The MPC flips the parameter with each press, and the plugin leaves
+        // it there: putting it back, as with the keys, lost a press that came before the MPC had heard of it.
+        if (const bool p = getBool(kMixPress); p != mixPressed_) { mixPressed_ = p; setMix(m == mOn ? mMute : m == mMute ? mSolo : mOn); }
         if (tapped(kMute)) setMix(m == mMute ? mOn : mMute);
         if (tapped(kSolo)) setMix(m == mSolo ? mOn : mSolo);
         // GROUPS page: a group is chosen, then a tap puts a drum in or takes it out.
@@ -1276,6 +1366,7 @@ private:
         }
         if (const int made = created_.exchange(0)) choosePattern(made - 1);
         if (const int edit = toEdit_.exchange(0)) if (const Pattern* p = pat_[edit - 1].load()) editPattern(*p);
+        if (const Pattern* p = beatIn_.load(std::memory_order_acquire)) { editPattern(*p); note_ = nBeat; beatIn_.store(nullptr, std::memory_order_release); }
         const int rows = patternCount();
         if (const int d = clicks(patEncoder_, kPatWheel)) if (rows > 0) choosePattern(patternAt(mpc::clamp((patSel_ < 0 ? 0 : rowOf(patSel_)) + d, 0, rows - 1)));
         if (const int d = clicks(partEncoder_, kPartWheel)) choosePart(partSel_ + d);
@@ -1366,16 +1457,36 @@ private:
     }
     void playPart(const Spot& s, long long ticks, int early)   // the steps that begin at this tick; early: the speed whose steps are looked at ahead, or -1
     {
-        const Pattern* p = pat_[s.what.pattern].load();
-        if (!p) return;
-        const long long at = s.step * kTicks + ticks % kTicks;   // each part starts its pattern anew
+        if (const Pattern* p = pat_[s.what.pattern].load()) playPattern(p, s, s.step * kTicks + ticks % kTicks, ticks, early);   // each part starts its pattern anew
+    }
+    void playBeat(const Pattern* p, long long ticks)
+    {
+        const Spot s{0, 0, {0, 1, 0}};
+        playPattern(p, s, ticks, ticks, -1);
+        for (int v = 0; v < kSpeeds; ++v) if (const int size = ticksOf(v), half = size / 2; ticks % size == half) playPattern(p, s, ticks + half, ticks + half, v);
+    }
+    void playPattern(const Pattern* p, const Spot& s, long long at, long long ticks, int early)
+    {
         for (int t = 0; t < kTracks; ++t)
         {
             const int size = ticksOf(p->speed[t]);
             if ((early >= 0 && p->speed[t] != early) || at % size != 0 || (s.what.silent() >> t & 1) || !heard(t)) continue;
             const Place w = place(at, p->len[t], p->own ? p->restart : 0, size);
-            if (const SavedStep* st = p->at(t, w.at)) hit(t, st, w.pass, ticks, early >= 0, size, w.off ? s.what.swing ? s.what.swing : p->swing[t] : (int)kNoSwing);
+            if (const SavedStep* st = p->at(t, w.at)) hit(t, st, w.pass, ticks, (double)at / kTicks, early >= 0, size, w.off ? s.what.swing ? s.what.swing : p->swing[t] : (int)kNoSwing);
         }
+    }
+
+    // The groove: 16 steps that make what plays louder or softer, earlier or later. The user's steps stay as they are.
+    void readGroove()
+    {
+        bool flat = true;
+        for (int i = 0; i < kSteps; ++i)
+        {
+            groove_.vel[i] = (int8_t)getInt(kGrVel1 + i); groove_.time[i] = (int8_t)getInt(kGrTime1 + i);
+            flat = flat && groove_.vel[i] == 0 && groove_.time[i] == 0;
+        }
+        const float amount = flat ? 0.0f : (float)getInt(kGrAmount) * 0.0001f;
+        for (int t = 0; t < kTracks; ++t) grooveDepth_[t] = amount * (float)getInt(kGrDepth1 + t);
     }
 
     void clearAll()   // every step of all tracks, and the lengths; sounds and knob values stay
@@ -1460,6 +1571,7 @@ private:
         if (tapped(kClear))
         {
             for (int t = t0; t < t1; ++t) for (int s = 0; s < kSteps; ++s) { Step& x = step(t, bar_, s); x.on = 0; x.locks = 0; }
+            for (int t = t0; t < t1; ++t) { speed_[t] = kNormal; swing_[t] = kNoSwing; }
             held_ = 0; showView(); note_ = nCleared;
         }
         if (tapped(kUnlock))   // the steps stay
@@ -1502,6 +1614,7 @@ private:
     // copy, which can be older. So the value stays where the MPC put it, and goes back to the middle only from far out.
     // Then the smaller of the two possible movements is the real one.
     struct Encoder { float last = 0.5f, before = 0.5f; long long at = 0; };
+    static int btWheel(int i) { static const int p[3] = {kBtStyleWheel, kBtWheel, kGrWheel}; return p[i]; }
     int clicks(Encoder& e, int p)
     {
         const float v = getNormalised(p);
@@ -1529,6 +1642,7 @@ private:
         const int turned = getInt(kBars);
         if (turned != lenShown_) turnLength(turned - lenShown_);
         if (const int d = clicks(fileEncoder_, kWheel)) wheel_.fetch_add(d);
+        for (int i = 0; i < 3; ++i) if (const int d = clicks(btEncoder_[i], btWheel(i))) btMoves_[i].fetch_add(d);
         if (const int d = clicks(trackEncoder_, kTrackWheel)) chooseTrack(track_ + d);
         for (int t = 0; t < kTracks; ++t) if (tapped(kTrackTap1 + t)) { audition_.fetch_or(1u << t, std::memory_order_relaxed); chooseTrack(t); }
         if (getInt(kTrack) != track_) show(kTrack, (float)track_);   // only shows the choice, the MPC can't set it
@@ -1783,6 +1897,7 @@ private:
     }
     void playTick(long long ticks)
     {
+        if (const Pattern* b = beat_.load(std::memory_order_acquire)) { playBeat(b, ticks); return; }
         if (songPlays()) { playSong(ticks); return; }
         for (int t = 0; t < kTracks; ++t)
         {
@@ -1792,15 +1907,21 @@ private:
             const long long due = ticks + over;
             const Place w = place(due, t);
             const Step& st = step(t, 0, w.at);
-            if (st.on && heard(t) && !playedByHand(t, w.at)) hit(t, &st, w.pass - place(first_ * kTicks, t).pass, due, ahead, size, w.off ? swing_[t].load() : (int)kNoSwing);
+            if (st.on && heard(t) && !playedByHand(t, w.at)) hit(t, &st, w.pass - place(first_ * kTicks, t).pass, due, (double)due / kTicks, ahead, size, w.off ? swing_[t].load() : (int)kNoSwing);
         }
     }
-    // Plays a step, if its condition and its probability say so. due: its place in ticks; size: how many ticks a step of this drum has.
-    template <typename S> void hit(int t, const S* st, long long pass, long long due, bool ahead, int size, int swing)
+    // Plays a step, if its condition and its probability say so. due: its place in ticks; where: its place in the bar or the song part, in sixteenths; size: how many ticks a step of this drum has.
+    template <typename S> void hit(int t, const S* st, long long pass, long long due, double where, bool ahead, int size, int swing)
     {
         Roll x;
         hitOf(t, st, x.hit, (double)due / kTicks);
-        const double micro = (swing - kNoSwing) * 0.02 + (std::fabs(x.hit.v[lMicro]) < 0.5f ? 0.0 : x.hit.v[lMicro] * 0.01);   // in steps; swing: 75 % = half a step
+        double micro = (swing - kNoSwing) * 0.02 + (std::fabs(x.hit.v[lMicro]) < 0.5f ? 0.0 : x.hit.v[lMicro] * 0.01);   // in steps; swing: 75 % = half a step
+        if (const float depth = grooveDepth_[t]; depth > 0.0f)
+        {
+            const beats::Moved m = beats::at(groove_, where, x.hit.vel, depth);
+            x.hit.vel = m.vel;
+            micro = mpc::clamp(micro + m.shift * kTicks / size, -0.5, 1.0);   // as far as swing and Micro Timing alone can go
+        }
         if (ahead ? micro >= 0.0 : earlyAt_[t] == due) return;   // not yet, or it has had its turn
         if (ahead) earlyAt_[t] = due;
         const double frames = stepFrames_ * size / kTicks;
@@ -2568,6 +2689,7 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
         fileEncoder_.last = fileEncoder_.before = getNormalised(kWheel); trackEncoder_.last = trackEncoder_.before = getNormalised(kTrackWheel);
         if (getBool(kSure)) show(kSure, 0.0f);
         if (getBool(kStepCopy)) show(kStepCopy, 0.0f);
+        mixPressed_ = getBool(kMixPress);
         common_ = st.common;
         for (int t = 0; t < kTracks; ++t) { len_[t] = st.len[t]; mix_[t] = st.mix[t]; choke_[t] = st.choke[t]; speed_[t] = st.speed[t]; swing_[t] = st.swing[t]; }
         show(kOwnLen, (float)st.own); wasOwn_ = st.own != 0;
@@ -2592,6 +2714,10 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
         for (int i = 0; i < kSlots; ++i) slotSeen_[i] = slotHost_[i] = getNormalised(slotAt(i));   // what the MPC loaded is no turn of a knob
         patEncoder_.last = patEncoder_.before = getNormalised(kPatWheel); partEncoder_.last = partEncoder_.before = getNormalised(kPartWheel);
         patTop_ = partTop_ = 0; dropped_ = created_ = toEdit_ = 0;
+        for (int i = 0; i < 3; ++i) btEncoder_[i].last = btEncoder_[i].before = getNormalised(btWheel(i));
+        if (getInt(kBtAsk) != 0) show(kBtAsk, 0.0f);
+        if (getInt(kGrAsk) != 0) show(kGrAsk, 0.0f);
+        grLoaded_ = true;
         choosePattern(patternAt(0)); choosePart(0);
         if (getInt(kAsk) != 0) show(kAsk, 0.0f);
         showView();
@@ -2662,7 +2788,7 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
         std::vector<Copy> want, before;
         Copy have[kCopies];                       // the same as copy_, for this thread
         size_t bytes[kCopies] = {};
-        Order order{};
+        Order& order = made_;                     // outlives this thread, see ~Steg()
         bool out = false;                         // the order is on its way
         while (!quit_)
         {
@@ -2711,7 +2837,8 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
 
     void loaderLoop()
     {
-        browser_.open("");
+        browser_.open(Browser::kAll);
+        if (browser_.empty()) browser_.open("");
         textCount_.fetch_add(1);
         while (!quit_)
         {
@@ -2735,6 +2862,8 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
             }
             if (!have)
                 if (const int seen = browser_.lookOn()) { if (seen == 2) textCount_.fetch_add(1); continue; }
+            if (!have)
+                if (const int seen = Covers::get().work()) { if (seen == 2) say("NEW PICTURES: AFTER A RESTART"); continue; }
             if (!have) { std::this_thread::sleep_for(std::chrono::milliseconds(15)); continue; }
             switch (j.type)
             {
@@ -2887,6 +3016,7 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
     // ---- worker thread: the page NAME, a keyboard for the name of the chosen drum's sound. What is typed counts at once; the file
     // of a recording is renamed when the page is left.
     static constexpr size_t kNameMax = 20, kPatNameMax = 16;
+    static constexpr int kFileNames = 200;   // the user's own beat that is chosen, and + 1 the groove
     std::string nameText()
     {
         std::lock_guard<std::mutex> l(sourceM_);
@@ -2902,12 +3032,14 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
     static constexpr int kPatternNames = 100;
     std::string named(int what)
     {
+        if (what >= kFileNames) { std::lock_guard<std::mutex> l(btM_); return fileNaming_; }
         if (what >= kPatternNames) return givenName(what - kPatternNames);
         std::lock_guard<std::mutex> l(sourceM_);
         return source_[what].name;
     }
     void setNamed(int what, const std::string& n)
     {
+        if (what >= kFileNames) { { std::lock_guard<std::mutex> l(btM_); fileNaming_ = n; } bump(what == kFileNames ? kBtNameText : kGrNameText); return; }
         if (what >= kPatternNames) { giveName(what - kPatternNames, n); songView(); }
         else { std::lock_guard<std::mutex> l(sourceM_); source_[what].name = n; }
         bump(what >= kPatternNames ? kPatNameText : kNameText);
@@ -2915,6 +3047,7 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
     }
     bool hasThing(int what)   // a sound, or a pattern
     {
+        if (what >= kFileNames) return !filePath(what).empty();
         if (what >= kPatternNames) return patBars_[what - kPatternNames] > 0;
         std::lock_guard<std::mutex> l(sourceM_);
         return !source_[what].path.empty();
@@ -2923,9 +3056,10 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
     {
         static const char letters[] = "1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM";
         static const char* const words[2][kNameKeys - kLetters] = {{"Kick", "Snare", "Hat", "Clap", "Perc", "Bass", "Vox", "Loop"}, {"Intro", "Verse", "Chorus", "Bridge", "Break", "Build", "Drop", "Outro"}};
-        const double drums = nameSeenAt_, patterns = patNameSeenAt_;
-        const bool pattern = patterns > drums;
-        const int sel = patSel_, now = t - std::max(drums, patterns) >= 1200.0 || (pattern && sel < 0) ? -1 : pattern ? kPatternNames + sel : (int)track_;
+        const double drums = nameSeenAt_, patterns = patNameSeenAt_, files = std::max(btNameSeenAt_, grNameSeenAt_), last = std::max(std::max(drums, patterns), files);
+        const bool file = files == last, pattern = file || patterns > drums;   // a beat gets the same whole words as a pattern
+        const int sel = patSel_, own = kFileNames + (grNameSeenAt_ > btNameSeenAt_);
+        const int now = t - last >= 1200.0 || (file && std::max(btSeenAt_, grSeenAt_) > last) ? -1 : file ? (filePath(own).empty() ? -1 : own) : pattern ? (sel < 0 ? -1 : kPatternNames + sel) : (int)track_;
         if (nameOf_ >= 0 && now != nameOf_)   // done with this one
         {
             const int was = nameOf_;
@@ -2934,19 +3068,21 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
             {
                 std::string n = named(was);
                 while (!n.empty() && (n.back() == ' ' || n.back() == '-')) n.pop_back();
-                if (n.empty() && was < kPatternNames) n = nameOld_;   // a pattern without a name is "PATTERN 1" again
+                if (n.empty() && (was < kPatternNames || was >= kFileNames)) n = nameOld_;   // a pattern without a name is "PATTERN 1" again
                 setNamed(was, n);
                 if (was < kPatternNames) addJob({Job::Rename, was, {}});
+                if (was >= kFileNames && n != nameOld_) renameFile(was, n);
             }
         }
+        if (now >= kFileNames && nameOf_ < 0) setNamed(now, nameOfFile(now));
         if (now >= 0 && nameOf_ < 0) { nameOf_ = now; nameOld_ = named(now); nameFresh_ = true; }
         for (int k = 0; k < kNameKeys + 4; ++k)
         {
             if (!tapped(kNameKey1 + k) || nameOf_ < 0 || !hasThing(nameOf_)) continue;
-            const size_t most = pattern ? kPatNameMax : kNameMax;
+            const size_t most = pattern && !file ? kPatNameMax : kNameMax;
             std::string n = named(nameOf_);
             if (k < kNameKeys + 1 && nameFresh_) n.clear();   // the first letter begins a new name
-            if (k == kNameKeys + 1 && nameFresh_ && pattern) n = patternName(nameOf_ - kPatternNames);
+            if (k == kNameKeys + 1 && nameFresh_ && pattern && !file) n = patternName(nameOf_ - kPatternNames);
             nameFresh_ = false;
             if (k < kLetters) { if (n.size() < most) n += n.empty() || n.back() == ' ' || n.back() == '-' ? letters[k] : (char)std::tolower(letters[k]); }
             else if (k < kNameKeys)
@@ -3232,6 +3368,7 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
                 case nNoSteps: std::snprintf(b, sizeof b, "NO STEPS YET"); break;
                 case nAllUsed: std::snprintf(b, sizeof b, "ALL %d PATTERNS ARE USED", (int)kPatterns); break;
                 case nOpened: std::snprintf(b, sizeof b, "%s IS NOW HERE", patternName(patSel_).c_str()); break;
+                case nBeat: { std::lock_guard<std::mutex> l(btM_); std::snprintf(b, sizeof b, "%s IS NOW HERE", btLoaded_.c_str()); break; }
                 case nStepCopied: std::snprintf(b, sizeof b, n == 1 ? "STEP COPIED" : "%d STEPS COPIED", n); break;
                 case nStepPasted: std::snprintf(b, sizeof b, n == 1 ? "STEP PASTED" : "%d STEPS PASTED", n); break;
                 case nNoStep: std::snprintf(b, sizeof b, "HOLD A STEP AND TAP COPY FIRST"); break;
@@ -3476,6 +3613,467 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
         }
         if (getInt(kAsk) != 0 && t - songAskedAt_ > 4000.0) show(kAsk, 0.0f);
     }
+    // ------------------------------------------------------------------------------------------------ worker thread: the page BEATS
+    // Beats that come with Steg (see Beats.h) and the user's own as files. A tap plays a beat with the loaded sounds, in place of
+    // TRACKS; nothing is changed until LOAD or NEW PATTERN. Leaving the page ends it.
+    struct BeatRow { std::string name, path, info; int number; };   // number: its place in beats::kBeats, -1 = a file
+    struct BeatStyle { std::string name; std::vector<BeatRow> rows; };
+    struct GrooveRow { beats::Groove g; std::string path; };
+    static std::string upper(std::string s) { for (char& c : s) if (c >= 'a' && c <= 'z') c = (char)(c - 32); return s; }
+    void setRow(int p, const std::string& s)
+    {
+        { std::lock_guard<std::mutex> l(btM_); if (rowSays_[p - kBtStyleText1] == s) return; rowSays_[p - kBtStyleText1] = s; }
+        bump(p);
+    }
+    void setText(std::string& to, const std::string& s, int p) { { std::lock_guard<std::mutex> l(btM_); if (to == s) return; to = s; } bump(p); }
+    // The user's files are beside "VST2 Plugins", as the recordings are, so they stay when the plugin is replaced.
+    static std::vector<std::string> ownFiles(const char* folder, const char* end)
+    {
+        std::vector<std::string> all;
+        for (const std::string& f : layoutFiles(folder)) for (std::string& p : beats::filesIn(f, end)) all.push_back(std::move(p));
+        return all;
+    }
+    static std::string writeOwn(const char* folder, const std::string& name, const char* end, const std::function<std::string(const std::string&)>& text)   // returns the path, "" = not possible
+    {
+        for (const std::string& f : layoutFiles(folder))
+        {
+            ::mkdir(f.substr(0, f.find_last_of('/')).c_str(), 0755); ::mkdir(f.c_str(), 0755);   // fails if it is there, which is fine
+            const std::string path = beats::freePath(f, name, end);
+            if (!path.empty() && beats::writeFile(path, text(baseName(path, end)))) return path;
+        }
+        return "";
+    }
+    static std::string baseName(const std::string& path, const char* end) { const size_t cut = path.find_last_of('/') + 1; return path.substr(cut, path.size() - cut - std::strlen(end)); }
+    static std::string beatInfo(const beats::Beat& b) { return std::to_string(b.bpm) + " BPM   " + bars(b.bars()); }
+    void readBeats()   // the styles, once, and the user's own beats
+    {
+        beats::Beat b;
+        if (btStyles_.empty())
+        {
+            btStyles_.push_back({"MY BEATS", {}});
+            int n = 0;
+            for (const char* text : beats::kBeats)
+            {
+                const int number = n++;
+                if (!beats::parse(text, b, true)) continue;
+                size_t i = 1;
+                while (i < btStyles_.size() && btStyles_[i].name != upper(b.style)) ++i;
+                if (i == btStyles_.size()) btStyles_.push_back({upper(b.style), {}});
+                btStyles_[i].rows.push_back({b.name, "", beatInfo(b), number});
+            }
+        }
+        std::vector<BeatRow>& own = btStyles_[0].rows;
+        own.clear();
+        for (const std::string& p : ownFiles("Beats", beats::kBeatEnd))
+        {
+            std::string text;
+            if (beats::readFile(p, text, 8 << 20) && beats::parse(text.c_str(), b, true)) own.push_back({b.name.empty() ? baseName(p, beats::kBeatEnd) : b.name, p, beatInfo(b), -1});
+        }
+    }
+    BeatRow* chosenBeat() { return btStyle_ < (int)btStyles_.size() && btSel_ >= 0 && btSel_ < (int)btStyles_[(size_t)btStyle_].rows.size() ? &btStyles_[(size_t)btStyle_].rows[(size_t)btSel_] : nullptr; }
+    static bool readBeat(const BeatRow& r, beats::Beat& b)
+    {
+        if (r.number >= 0) return beats::parse(beats::kBeats[r.number], b);
+        std::string text;
+        return beats::readFile(r.path, text, 8 << 20) && beats::parse(text.c_str(), b);
+    }
+    void soundNames(std::string (&name)[kTracks])
+    {
+        std::lock_guard<std::mutex> l(sourceM_);
+        for (int t = 0; t < kTracks; ++t) name[t] = source_[t].path.empty() ? "" : source_[t].name;
+    }
+    Pattern* patternFromBeat(const beats::Beat& b)   // with the drums where the loaded sounds have them; also says which are missing
+    {
+        std::string name[kTracks];
+        soundNames(name);
+        std::string says;
+        if (std::all_of(name, name + kTracks, [](const std::string& n) { return n.empty(); }))
+        {
+            static const char* const usual[] = {"Kick", "Snare", "Hat Closed", "Hat Open", "Clap", "Rim", "Tom Low", "Tom Mid", "Tom High", "Crash", "Ride", "Shaker", "Cowbell", "Perc"};
+            std::copy(std::begin(usual), std::end(usual), name);
+            says = "NO SOUNDS YET: LOAD A KIT ON SOUNDS";
+        }
+        const beats::Fit f = beats::fit(b, name);
+        if (says.empty() && f.missing)
+        {
+            for (int r = 0; r < beats::kRoles; ++r) if (f.missing >> r & 1) says += (says.empty() ? "NOT IN THIS KIT: " : ", ") + std::string(beats::roleName(r));
+        }
+        if (says.empty() && f.guessed) says = "SOUND NAMES UNCLEAR: DRUMS GUESSED";
+        setText(btMissing_, Browser::fit(says, 44), kBtMissing);
+        const beats::Placed w = beats::place(b, f, kNormal);
+        std::unique_ptr<Pattern> p(new Pattern());
+        p->own = w.own; p->restart = mpc::clamp(w.restart, 0, 6);
+        for (int t = 0; t < kTracks; ++t)
+        {
+            p->len[t] = mpc::clamp(w.len[t], 1, (int)kLenMax); p->speed[t] = mpc::clamp(w.speed[t], 0, kSpeeds - 1); p->swing[t] = mpc::clamp(w.swing[t], (int)kNoSwing, 75);
+            for (const beats::Hit& h : w.hits[t])
+            {
+                SavedStep x{};
+                x.at = (uint16_t)(t * kBarMax * kSteps + h.at); x.vel = (uint8_t)mpc::clamp(h.vel, 1, 127);
+                if (h.micro != 0) { x.locks |= 1u << lMicro; x.v[lMicro] = pack(param(kMicro).toNormalised((float)h.micro)); }
+                for (const beats::Lock& k : h.locks) if (k.k < kLocks) { x.locks |= 1u << k.k; x.v[k.k] = k.v; }
+                if (h.at < p->len[t]) p->steps.push_back(x);
+            }
+        }
+        if (p->steps.empty()) return nullptr;
+        p->finish();
+        return p.release();
+    }
+    beats::Beat beatFromPattern(const Pattern& p, const std::string& name) const
+    {
+        beats::Beat b;
+        b.name = name; b.style = "My Beats"; b.bpm = mpc::clamp((int)std::lround(bpm_.load()), 20, 400); b.restart = p.restart;
+        b.steps = *std::max_element(p.len, p.len + kTracks);
+        for (int t = 0; t < kTracks; ++t)
+        {
+            beats::Line d;
+            d.pad = t; d.len = p.len[t]; d.speed = p.speed[t]; d.swing = p.swing[t];
+            for (int i = 0; i < p.len[t]; ++i)
+                if (const SavedStep* s = p.at(t, i))
+                {
+                    beats::Hit h;
+                    h.at = i; h.vel = s->vel;
+                    for (int k = 0; k < kLocks; ++k) if (s->locks >> k & 1) h.locks.push_back({k, s->v[k]});
+                    d.hits.push_back(std::move(h));
+                }
+            if (!d.hits.empty()) b.lines.push_back(std::move(d));
+        }
+        return b;
+    }
+    void hearBeat(Pattern* p, int bpm)   // nullptr = stop
+    {
+        if (p) { beatBpm_ = (float)bpm; beatStart_.fetch_add(1); }
+        if (Pattern* old = beat_.exchange(p, std::memory_order_acq_rel)) oldPatterns_.push_back({old, blocks_.load()});
+    }
+    void playChosen()
+    {
+        beats::Beat b;
+        const BeatRow* r = chosenBeat();
+        if (!r) { btTell("CHOOSE A BEAT FIRST"); return; }
+        Pattern* p = readBeat(*r, b) ? patternFromBeat(b) : nullptr;
+        if (!p) btTell(b.lines.empty() ? "CAN'T READ THIS FILE" : "NONE OF ITS DRUMS IS IN THIS KIT");
+        hearBeat(p, b.bpm);
+    }
+    void btTell(const std::string& s) { btMsg_ = s; btSaidAt_ = nowMs(); }
+    void chooseBeat(int i, bool play)
+    {
+        const int n = (int)btStyles_[(size_t)btStyle_].rows.size();
+        btSel_ = n == 0 ? -1 : mpc::clamp(i, 0, n - 1);
+        if (btSel_ >= 0) btTop_ = mpc::clamp(btTop_, btSel_ - kBtRows + 1, btSel_);
+        if (play && btSel_ >= 0) { btMsg_.clear(); playChosen(); }
+    }
+    void chooseStyle(int i)
+    {
+        btStyle_ = mpc::clamp(i, 0, (int)btStyles_.size() - 1);
+        btStyleTop_ = mpc::clamp(btStyleTop_, std::max(0, btStyle_ - kBtRows + 1), btStyle_);
+        btSel_ = -1; btTop_ = 0;
+    }
+    void chooseOwnBeat(const std::string& path)
+    {
+        chooseStyle(0);
+        const std::vector<BeatRow>& own = btStyles_[0].rows;
+        for (size_t i = 0; i < own.size(); ++i) if (own[i].path == path) chooseBeat((int)i, false);
+    }
+    bool anySteps() { for (int i = 0; i < kTracks * kBarMax * kSteps; ++i) if (steps_[(size_t)i].on.load(std::memory_order_relaxed)) return true; return false; }
+    bool sure(int ask, int k, double& at, double t)   // the first tap asks, the second one means yes; a double tap doesn't
+    {
+        if (getInt(ask) != k) { show(ask, (float)k); at = t; return false; }
+        if (t - at < 400.0) return false;
+        show(ask, 0.0f);
+        return true;
+    }
+    void beatJobs(double t)
+    {
+        if (beatGiven_ && !beatIn_.load(std::memory_order_acquire)) { oldPatterns_.push_back({beatGiven_, blocks_.load()}); beatGiven_ = nullptr; }
+        const bool page = t - btSeenAt_ < 1200.0;
+        if (!page)
+        {
+            if (beat_.load()) hearBeat(nullptr, 0);
+            if (btOpen_) { btOpen_ = false; btMsg_.clear(); showIfNew(kBtAsk, 0.0f); showIfNew(kBtPlays, 0.0f); }
+            return;
+        }
+        if (!btOpen_)
+        {
+            btOpen_ = true;
+            const BeatRow* r = chosenBeat();
+            const std::string path = r ? r->path : "";
+            readBeats();
+            if (!path.empty()) chooseOwnBeat(path);
+            setText(btMissing_, "", kBtMissing);
+        }
+        const int styles = (int)btStyles_.size();
+        if (const int d = btMoves_[0].exchange(0)) chooseStyle(btStyle_ + d);
+        if (const int d = btMoves_[1].exchange(0)) chooseBeat(btSel_ + d, true);
+        for (int i = 0; i < kBtRows; ++i) if (tapped(kBtStyleRow1 + i) && btStyleTop_ + i < styles) chooseStyle(btStyleTop_ + i);
+        const int count = (int)btStyles_[(size_t)btStyle_].rows.size();
+        for (int i = 0; i < kBtRows; ++i)
+        {
+            if (!tapped(kBtRow1 + i) || btTop_ + i >= count) continue;
+            if (btTop_ + i == btSel_ && beat_.load()) hearBeat(nullptr, 0); else chooseBeat(btTop_ + i, true);   // another tap stops it
+        }
+        for (int k = 0; k < 2; ++k)   // the arrows go a page back or on
+        {
+            const int by = k == 0 ? -kBtRows : (int)kBtRows;
+            if (tapped(kBtStylePrev + k)) btStyleTop_ = mpc::clamp(btStyleTop_ + by, 0, (styles - 1) / kBtRows * kBtRows);
+            if (tapped(kBtPrev + k)) btTop_ = mpc::clamp(btTop_ + by, 0, std::max(0, count - 1) / kBtRows * kBtRows);
+        }
+        if (tapped(kBtPlay)) { if (beat_.load()) hearBeat(nullptr, 0); else playChosen(); }
+        const bool busy = statePending_ || dropped_ != 0 || toEdit_ != 0 || beatGiven_;   // the audio thread is not done with the last one
+        const bool load = tapped(kBtLoad), make = tapped(kBtNew);
+        if ((load || make) && !busy)
+        {
+            beats::Beat b;
+            const BeatRow* r = chosenBeat();
+            int slot = 0;
+            while (slot < kPatterns && patBars_[slot] > 0) ++slot;
+            if (!r) btTell("CHOOSE A BEAT FIRST");
+            else if (make && slot == kPatterns) btTell("ALL " + std::to_string((int)kPatterns) + " PATTERNS ARE USED");
+            else if (load && anySteps() && !sure(kBtAsk, 1, btAskedAt_, t)) btTell("LOAD REPLACES THE STEPS ON TRACKS");
+            else if (Pattern* p = readBeat(*r, b) ? patternFromBeat(b) : nullptr)
+            {
+                btMsg_.clear();
+                if (load)
+                {
+                    { std::lock_guard<std::mutex> l(btM_); btLoaded_ = r->name; }
+                    beatGiven_ = p; beatIn_.store(p, std::memory_order_release);
+                    hearBeat(nullptr, 0);
+                    btTell("IT IS ON TRACKS NOW");
+                }
+                else
+                {
+                    std::string name = r->name.substr(0, kPatNameMax);
+                    if (r->name.size() > kPatNameMax && r->name[kPatNameMax] != ' ' && name.find(' ') != std::string::npos) name.resize(name.rfind(' '));   // no half words
+                    for (char& c : name) if ((unsigned char)c < 32 || (unsigned char)c > 126) c = '-';
+                    giveName(slot, name); putPattern(slot, p); patSel_ = slot; created_ = slot + 1;
+                    btTell("PATTERN " + std::to_string(slot + 1) + " CREATED, SEE SONG");
+                }
+            }
+            else btTell(b.lines.empty() ? "CAN'T READ THIS FILE" : "NONE OF ITS DRUMS IS IN THIS KIT");
+        }
+        if (tapped(kBtSave))
+        {
+            std::unique_ptr<Pattern> p(patternFromTracks());
+            std::string path;
+            if (p)
+            {
+                std::string name[kTracks]; int role[kTracks];
+                soundNames(name); beats::rolesOf(name, role);
+                path = writeOwn("Beats", "My Beat", beats::kBeatEnd, [&](const std::string& n) { beats::Beat b = beatFromPattern(*p, n); for (beats::Line& d : b.lines) d.role = role[d.pad]; return beats::write(b); });
+            }
+            if (!p) btTell("NO STEPS ON TRACKS YET");
+            else if (path.empty()) btTell("CAN'T SAVE: IS THE DRIVE FULL?");
+            else { hearBeat(nullptr, 0); readBeats(); chooseOwnBeat(path); btTell("SAVED. RENAME GIVES IT A NAME"); }
+        }
+        if (tapped(kBtDelete))
+        {
+            const BeatRow* r = chosenBeat();
+            if (!r || r->path.empty()) btTell("ONLY FOR YOUR OWN BEATS");
+            else if (sure(kBtAsk, 2, btAskedAt_, t))
+            {
+                hearBeat(nullptr, 0);
+                const int was = btSel_;
+                std::remove(r->path.c_str());
+                readBeats(); chooseBeat(was, false); btTell("DELETED");
+            }
+        }
+        if (getInt(kBtAsk) != 0 && t - btAskedAt_ > 4000.0) { show(kBtAsk, 0.0f); btMsg_.clear(); }
+        // what the page shows
+        const bool plays = beat_.load() != nullptr;
+        showIfNew(kBtPlays, plays ? 1.0f : 0.0f);
+        const std::vector<BeatRow>& rows = btStyles_[(size_t)btStyle_].rows;
+        for (int i = 0; i < kBtRows; ++i)
+        {
+            const int a = btStyleTop_ + i, b = btTop_ + i;
+            const BeatRow* r = b < (int)rows.size() ? &rows[(size_t)b] : nullptr;
+            setRow(kBtStyleText1 + i, a < styles ? btStyles_[(size_t)a].name : "");
+            setRow(kBtText1 + i, r ? r->name : i == 1 && btStyle_ == 0 && rows.empty() ? "SAVE TRACKS puts one here" : i == 0 && rows.empty() ? "No beats of your own yet" : "");
+            setRow(kBtInfo1 + i, r ? r->info : "");
+            showIfNew(kBtStyleState1 + i, a >= styles ? 0.0f : a == btStyle_ ? 2.0f : 1.0f);
+            showIfNew(kBtState1 + i, !r ? 0.0f : b != btSel_ ? 1.0f : plays ? 3.0f : 2.0f);
+        }
+        const BeatRow* r = chosenBeat();
+        const bool said = !btMsg_.empty() && t - btSaidAt_ < 4000.0;
+        setText(btSays_, said ? btMsg_ : r ? upper(r->name) : "TAP A BEAT TO HEAR IT", kBtText);
+    }
+    // ------------------------------------------------------------------------------------------------ worker thread: the page GROOVE
+    // The 16 steps on the page are parameters, saved with the project. The list puts a groove into them; what the user changes after
+    // that is only lost with a project that is not saved: another groove from the list keeps it as LAST EDIT.
+    void tableOf(const beats::Groove& g, int (&v)[kSteps * 2]) const { for (int i = 0; i < kSteps; ++i) { v[i] = g.vel[i]; v[kSteps + i] = g.time[i]; } }
+    void tableNow(int (&v)[kSteps * 2]) const { for (int i = 0; i < kSteps * 2; ++i) v[i] = getInt(kGrVel1 + i); }
+    bool changed() const
+    {
+        int now[kSteps * 2], was[kSteps * 2] = {};
+        tableNow(now);
+        if (grSel_ >= 0) tableOf(grooves_[(size_t)grSel_].g, was);
+        return !std::equal(now, now + kSteps * 2, was);
+    }
+    beats::Groove grooveNow(const std::string& name, const std::string& style) const
+    {
+        beats::Groove g;
+        std::snprintf(g.name, sizeof g.name, "%s", name.c_str()); std::snprintf(g.style, sizeof g.style, "%s", style.c_str());
+        for (int i = 0; i < kSteps; ++i) { g.vel[i] = (int8_t)getInt(kGrVel1 + i); g.time[i] = (int8_t)getInt(kGrTime1 + i); }
+        return g;
+    }
+    static constexpr const char* kLastEdit = "Last Edit";
+    void readGrooves()
+    {
+        GrooveRow edit;
+        for (const GrooveRow& r : grooves_) if (r.path.empty() && !std::strcmp(r.g.name, kLastEdit)) edit = r;
+        grooves_.assign(1, {});
+        std::strcpy(grooves_[0].g.name, "No Groove");
+        if (edit.g.name[0]) grooves_.push_back(edit);
+        for (const std::string& p : ownFiles("Grooves", beats::kGrooveEnd))
+        {
+            std::string text;
+            GrooveRow r;
+            if (!beats::readFile(p, text) || !beats::parse(text.c_str(), r.g)) continue;
+            if (!r.g.name[0]) std::snprintf(r.g.name, sizeof r.g.name, "%s", beats::clean(baseName(p, beats::kGrooveEnd), 24).c_str());
+            std::strcpy(r.g.style, "My Grooves"); r.path = p;
+            grooves_.push_back(r);
+        }
+        for (const char* text : beats::kGrooves) { GrooveRow r; if (beats::parse(text, r.g)) grooves_.push_back(r); }
+    }
+    void seeGroove(int i) { grSel_ = i; if (i >= 0) grTop_ = mpc::clamp(grTop_, std::max(0, i - kGrRows + 1), i); }
+    void findGroove(const std::string& path)   // the one with this path, or with the steps that are on the page
+    {
+        int now[kSteps * 2], v[kSteps * 2], found = -1;
+        tableNow(now);
+        for (size_t i = 0; i < grooves_.size() && found < 0; ++i)
+        {
+            tableOf(grooves_[i].g, v);
+            if (path.empty() ? std::equal(now, now + kSteps * 2, v) : grooves_[i].path == path) found = (int)i;
+        }
+        seeGroove(found);
+    }
+    void putGroove(int i)   // onto the page
+    {
+        i = mpc::clamp(i, 0, (int)grooves_.size() - 1);
+        const beats::Groove to = grooves_[(size_t)i].g;
+        if (changed() && i != grSel_)
+        {
+            const beats::Groove edit = grooveNow(kLastEdit, "Not Saved");
+            if (grooves_.size() > 1 && grooves_[1].path.empty() && !std::strcmp(grooves_[1].g.name, kLastEdit)) { grooves_[1].g = edit; if (i == 1) i = -1; }   // the two change places
+            else { grooves_.insert(grooves_.begin() + 1, GrooveRow{edit, ""}); if (i >= 1) ++i; }
+        }
+        seeGroove(i);
+        int v[kSteps * 2];
+        tableOf(to, v);
+        for (int k = 0; k < kSteps * 2; ++k) showIfNew(kGrVel1 + k, (float)v[k]);
+        tableNow(grWas_);
+        grStep_ = -1; grMsg_.clear();
+    }
+    void grTell(const std::string& s) { grMsg_ = s; grSaidAt_ = nowMs(); }
+    void grooveJobs(double t)
+    {
+        const bool page = t - grSeenAt_ < 1200.0;
+        if (!page) { grPressed_ = getBool(kGrPress); if (grOpen_) { grOpen_ = false; grMsg_.clear(); showIfNew(kGrAsk, 0.0f); } return; }
+        const bool loaded = grLoaded_.exchange(false);   // another project
+        if (!grOpen_ || loaded)
+        {
+            const bool here = !loaded && grSel_ >= 0;
+            const std::string path = here ? grooves_[(size_t)grSel_].path : "", name = here ? grooves_[(size_t)grSel_].g.name : "";
+            grOpen_ = true;
+            readGrooves();
+            findGroove(path);
+            if (grSel_ < 0 && here) for (size_t i = 0; i < grooves_.size(); ++i) if (name == grooves_[i].g.name) { seeGroove((int)i); break; }   // it was changed on the page
+            tableNow(grWas_); grStep_ = -1;
+        }
+        const int count = (int)grooves_.size();
+        int want = -1;
+        if (const int d = btMoves_[2].exchange(0)) want = mpc::clamp(grSel_ + d, 0, count - 1);
+        for (int i = 0; i < kGrRows; ++i) if (tapped(kGrRow1 + i) && grTop_ + i < count) want = grTop_ + i;
+        for (int k = 0; k < 2; ++k)   // the arrows go to the first groove of the style before or after
+        {
+            if (!tapped(kGrPrev + k)) continue;
+            auto style = [&](int i) { return std::string(grooves_[(size_t)i].g.style); };
+            int i = std::max(0, grSel_);
+            if (k == 1) { while (i < count && style(i) == style(std::max(0, grSel_))) ++i; if (i == count) i = 0; }
+            else
+            {
+                while (i > 0 && style(i - 1) == style(i)) --i;   // the first of this style
+                i = i == 0 ? count - 1 : i - 1;
+                while (i > 0 && style(i - 1) == style(i)) --i;
+            }
+            want = i;
+            grTop_ = i;   // with the rest of its style below it
+        }
+        if (want >= 0) putGroove(want);
+        if (getBool(kGrPress) != grPressed_) { grPressed_ = !grPressed_; const int p = kGrDepth1 + track_; show(p, getInt(p) > 0 ? 0.0f : 100.0f); }
+        int now[kSteps * 2];
+        tableNow(now);
+        for (int i = 0; i < kSteps * 2; ++i) if (now[i] != grWas_[i]) { grWas_[i] = now[i]; grStep_ = i % kSteps; grTell(""); }
+        const bool own = grSel_ >= 0 && !grooves_[(size_t)grSel_].path.empty(), edited = changed();
+        if (tapped(kGrSave))
+        {
+            std::string path, base = grSel_ < 0 ? "" : grooves_[(size_t)grSel_].g.name;
+            if (std::all_of(now, now + kSteps * 2, [](int v) { return v == 0; })) grTell("NOTHING TO SAVE YET");
+            else if (own && !edited) grTell("IT IS SAVED ALREADY");
+            else
+            {
+                if (own) { path = grooves_[(size_t)grSel_].path; if (!beats::writeFile(path, beats::write(grooveNow(base, "My Grooves")))) path.clear(); }
+                else
+                {
+                    base = base.empty() || base == kLastEdit || base == "No Groove" ? "My Groove" : beats::clean("My " + base, 24);
+                    path = writeOwn("Grooves", base, beats::kGrooveEnd, [&](const std::string& n) { return beats::write(grooveNow(n, "My Grooves")); });
+                }
+                if (path.empty()) grTell("CAN'T SAVE: IS THE DRIVE FULL?");
+                else { readGrooves(); findGroove(path); grTell("SAVED IN MY GROOVES"); }
+            }
+        }
+        if (tapped(kGrDelete))
+        {
+            if (!own) grTell("ONLY FOR YOUR OWN GROOVES");
+            else if (sure(kGrAsk, 1, grAskedAt_, t)) { std::remove(grooves_[(size_t)grSel_].path.c_str()); readGrooves(); seeGroove(-1); findGroove(""); grTell("DELETED. ITS STEPS ARE STILL HERE"); }
+        }
+        if (getInt(kGrAsk) != 0 && t - grAskedAt_ > 4000.0) show(kGrAsk, 0.0f);
+        for (int i = 0; i < kGrRows; ++i)
+        {
+            const int k = grTop_ + i;
+            const bool there = k < (int)grooves_.size();
+            setRow(kGrText1 + i, there ? grooves_[(size_t)k].g.name : "");
+            setRow(kGrInfo1 + i, there ? upper(grooves_[(size_t)k].g.style) : "");
+            showIfNew(kGrState1 + i, !there ? 0.0f : k == grSel_ ? 2.0f : 1.0f);
+        }
+        std::string says = grMsg_;
+        if (t - grSaidAt_ >= 4000.0) { says.clear(); grStep_ = -1; }
+        if (says.empty() && grStep_ >= 0) says = "STEP " + std::to_string(grStep_ + 1) + ":  " + displayText(kGrVel1 + grStep_) + ",  " + displayText(kGrTime1 + grStep_);
+        else if (says.empty()) says = changed() ? "CHANGED. SAVE KEEPS IT" : grSel_ <= 0 ? "CHOOSE A GROOVE" : upper(grooves_[(size_t)grSel_].g.name);
+        setText(grSays_, says, kGrText);
+    }
+    // ---- the names of the user's own beats and grooves, on the keyboard page
+    std::string filePath(int what)
+    {
+        if (what == kFileNames) { const BeatRow* r = btStyles_.empty() ? nullptr : chosenBeat(); return r ? r->path : ""; }
+        return grSel_ >= 0 && grSel_ < (int)grooves_.size() ? grooves_[(size_t)grSel_].path : "";
+    }
+    std::string nameOfFile(int what)
+    {
+        if (what == kFileNames) { const BeatRow* r = chosenBeat(); return r ? r->name : ""; }
+        return grSel_ >= 0 ? grooves_[(size_t)grSel_].g.name : "";
+    }
+    std::string fileNameText(int what)   // UI thread
+    {
+        std::lock_guard<std::mutex> l(btM_);
+        return nameOf_ == what ? fileNaming_ + "_" : what == kFileNames ? "CHOOSE ONE OF YOUR OWN BEATS FIRST" : "CHOOSE ONE OF YOUR OWN GROOVES FIRST";
+    }
+    void renameFile(int what, const std::string& name)
+    {
+        const std::string from = filePath(what);
+        std::string text, out;
+        if (from.empty() || !beats::readFile(from, text, 8 << 20)) return;
+        const bool beat = what == kFileNames;
+        const char* const end = beat ? beats::kBeatEnd : beats::kGrooveEnd;
+        const std::string to = beats::freePath(from.substr(0, from.find_last_of('/')), name, end);
+        const std::string final = to.empty() ? "" : baseName(to, end);
+        beats::Beat b;
+        beats::Groove g;
+        if (beat && beats::parse(text.c_str(), b)) { b.name = final; out = beats::write(b); }
+        if (!beat && beats::parse(text.c_str(), g)) { std::snprintf(g.name, sizeof g.name, "%s", final.c_str()); out = beats::write(g); }
+        if (final.empty() || out.empty() || !beats::writeFile(to, out)) return;
+        std::remove(from.c_str());
+        if (beat) { readBeats(); chooseOwnBeat(to); }
+        else { readGrooves(); findGroove(to); }
+    }
     bool songPage() const { const double s = songSeenAt_; return s > seenAt_ && nowMs() - s < 1200.0; }
     void showSong()
     {
@@ -3497,7 +4095,7 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
         for (int t = 0; t < kTracks; ++t) { chokeSeen_[t] = -1; for (int p : {(int)kDrumState1, (int)kMixOf1, (int)kUsed1}) dirty_[p + t] = true; }
         for (int g = 0; g < kGroups; ++g) dirty_[kGroupKey1 + g] = true;
         dirty_[kMix] = true;
-        double lastRec = 0.0, lastRecText = 0.0, lastBeat = 0.0, lastBars = 0.0, lastSend = 0.0, lastLfos = 0.0, noteAt = 0.0;
+        double lastBt = 0.0, lastRec = 0.0, lastRecText = 0.0, lastBeat = 0.0, lastBars = 0.0, lastSend = 0.0, lastLfos = 0.0, noteAt = 0.0;
         uint32_t sendCount[SendBus::kSends] = {};
         int lens[kTracks] = {};
         uint32_t lastBeats = 0;
@@ -3515,6 +4113,8 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
             static const int fileButtons[4] = {kUp, kPageUp, kPageDown, kLoad};
             static const Job::Type fileJobs[4] = {Job::Up, Job::PageUp, Job::PageDown, Job::Load};
             for (int i = 0; i < 4; ++i) if (tapped(fileButtons[i])) addJob({fileJobs[i], 0, {}});
+            if (tapped(kAllExpansions)) addJob({Job::Open, 0, Browser::kAll});
+            if (tapped(kDrives)) addJob({Job::Open, 0, {}});
             for (int r = 0; r < Browser::kRows; ++r) if (tapped(kRow1 + r)) addJob({Job::Row, r, {}});
 
             if (const int moves = wheel_.exchange(0)) addJob({Job::Move, moves, {}});
@@ -3525,11 +4125,14 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
             patternJobs(t);
             layoutJobs(t);
             nameJobs(t);
+            beatJobs(t);
+            grooveJobs(t);
             const bool recPage = t - recSeenAt_ < 1200.0;
             recPage_ = recPage;
             if (tapped(kRecUndo) && recState_ == rReady) addJob({Job::Undo, 0, {}});
             if (recPage && t - lastRec >= 40.0) { lastRec = t; showRecord(); }
             if (t - lastRecText >= (recPage ? 100.0 : 400.0)) { lastRecText = t; bump(kRecText); bump(kNameText); bump(kPatNameText); }
+            if (t - lastBt >= 400.0) { lastBt = t; for (int p : {(int)kBtText, (int)kGrText, (int)kBtNameText, (int)kGrNameText}) bump(p); }
             if (const uint32_t c = songCount_, where = (uint32_t)(playPart_ * 1000 + playPartBar_); c != lastSong || where != lastWhere)
             {
                 if (c != lastSong) for (int i = 0; i < kSongRows; ++i) { bump(kPatText1 + i); bump(kPatInfo1 + i); bump(kPartText1 + i); bump(kPartInfo1 + i); }
@@ -3556,8 +4159,9 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
                 if (group_ != lastGroup) { lastGroup = group_; bump(kBarInfo); for (int i = 0; i < kGroup; ++i) bump(kBarText1 + i); }
                 if (text != lastText)
                 {
-                    for (int i = 0; i < kTracks; ++i) bump(kName1 + i);
-                    for (int i = 0; i < Browser::kRows; ++i) { bump(kRowText1 + i); showIfNew(kRowKind1 + i, (float)browser_.rowKind(i)); }
+                    for (int i = 0; i < kTracks; ++i) { bump(kName1 + i); bump(kGrName1 + i); }
+                    for (int i = 0; i < Browser::kRows; ++i) { bump(kRowText1 + i); showIfNew(kRowKind1 + i, (float)browser_.rowKind(i)); showIfNew(kCover1 + i, (float)browser_.rowCover(i)); }
+                    showIfNew(kListKind, browser_.inExpansions() ? 0.0f : 1.0f);
                     bump(kWhere); bump(kPageText); bump(kMessage);
                     showIfNew(kCursor, (float)browser_.cursorRow());
                 }
@@ -3672,7 +4276,7 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
     // ------------------------------------------------------------------------------------------------ data
     static constexpr int kChunk = 64;
     static constexpr uint32_t kBin = 64;
-    enum { nNone, nCopied, nPasted, nCleared, nNothing, nDoubled, nFull, nLength, nLocked, nAllCleared, nStepCopied, nStepPasted, nNoStep, nUnlocked, nStepCleared, nBarUnlocked, nNoSource, nMade, nNoSteps, nAllUsed, nOpened };
+    enum { nNone, nCopied, nPasted, nCleared, nNothing, nDoubled, nFull, nLength, nLocked, nAllCleared, nStepCopied, nStepPasted, nNoStep, nUnlocked, nStepCleared, nBarUnlocked, nNoSource, nMade, nNoSteps, nAllUsed, nOpened, nBeat };
 
     double sr_ = 44100.0;
     long long clock_ = 0, pressedAt_[kSteps] = {};
@@ -3739,8 +4343,8 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
     int learnNotes_[kSteps] = {};
 
     std::atomic<int> mix_[kTracks], choke_[kTracks], shownGroup_{1};   // mute or solo, and the mute group (0 = none) of each drum
-    int chokeSeen_[kTracks] = {}, pressedTrack_ = -1;
-    long long mixPressAt_ = 0;
+    int chokeSeen_[kTracks] = {};
+    bool mixPressed_ = false, grPressed_ = false;       // see readMix(); the second one is the worker's
     MidiOut midi_;
     std::atomic<int> midiMode_{0};
     int frame_ = 0;                      // frame_: where in the block the next hit starts
@@ -3761,6 +4365,7 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
     std::atomic<int> stegs_{0};                         // how many run and write to the sends
     Copy copy_[kCopies];                               // audio thread: the stretched copies
     Sound* old_[kOld] = {};
+    Order made_{};
     std::atomic<Order*> order_{nullptr}, orderDone_{nullptr};
     std::atomic<const Sound*> seen_[kTracks] = {}, inUse_[kTracks] = {};
     std::atomic<float> bpm_{120.0f};
@@ -3803,6 +4408,30 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
     std::string message_;
     Browser browser_;
 
+    // BEATS and GROOVE. The worker owns the lists; the texts of the rows are behind btM_.
+    beats::Groove groove_;                              // audio thread: the 16 steps, and how much of them each drum gets, 0 to 1
+    float grooveDepth_[kTracks] = {};
+    std::atomic<Pattern*> beat_{nullptr}, beatIn_{nullptr};   // the beat that is tried out, and the one on its way onto TRACKS
+    Pattern* beatGiven_ = nullptr;                      // worker: what is in beatIn_
+    std::atomic<float> beatBpm_{120.0f};
+    std::atomic<uint32_t> beatStart_{0};
+    uint32_t beatSeen_ = 0;                             // audio thread, down to beatPpq_
+    bool wasAlone_ = false;
+    double beatPpq_ = 0.0;
+    Encoder btEncoder_[3];
+    std::atomic<int> btMoves_[3] = {};
+    std::atomic<double> btSeenAt_{-1e9}, grSeenAt_{-1e9}, btNameSeenAt_{-1e9}, grNameSeenAt_{-1e9};
+    std::mutex btM_;
+    std::string rowSays_[kBtStylePrev - kBtStyleText1], btSays_, btMissing_, btLoaded_, grSays_, fileNaming_;
+    std::vector<BeatStyle> btStyles_;                   // worker only, to the end
+    int btStyle_ = 1, btSel_ = -1, btStyleTop_ = 0, btTop_ = 0;
+    std::string btMsg_, grMsg_;
+    double btAskedAt_ = 0.0, grAskedAt_ = 0.0, btSaidAt_ = -1e9, grSaidAt_ = -1e9;
+    bool btOpen_ = false, grOpen_ = false;
+    std::vector<GrooveRow> grooves_;
+    int grSel_ = -1, grTop_ = 0, grStep_ = -1, grWas_[kSteps * 2] = {};
+    std::atomic<bool> grLoaded_{true};
+
     std::atomic<bool> dirty_[kNumParams] = {};
     std::atomic<uint32_t> beats_{0};                    // hits of drum 1
     std::atomic<double> seenAt_{-1e9};
@@ -3828,7 +4457,7 @@ const double soft = std::min(kSoft * sr_, std::min(frames > 0 ? frames : 1e9, (d
     std::string recSays_;
     std::atomic<uint64_t> patName_[kPatterns][kNameWords] = {};
     std::atomic<double> nameSeenAt_{-1e9}, patNameSeenAt_{-1e9};
-    int nameOf_ = -1;                                   // worker: the drum that gets a name, or kPatternNames + the pattern
+    std::atomic<int> nameOf_{-1};                                   // worker: the drum that gets a name, or kPatternNames + the pattern
     std::string nameOld_;
     std::atomic<bool> nameFresh_{true};                 // nothing typed yet
     Undo undo_;                                         // with sourceM_

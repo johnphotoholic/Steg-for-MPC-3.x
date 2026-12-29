@@ -1,4 +1,4 @@
-Steg 1.1.0 and Steg Send 1.1.0 - plugins for Akai MPC standalone
+Steg 1.1.2 and Steg Send 1.1.2 - plugins for Akai MPC standalone
 by yourmind music
 ========================================================================
 
@@ -26,6 +26,7 @@ HOW TO INSTALL
    "Enable Enhancements" and "External Plugin Support". Restart the MPC.
 
 3. Put Steg on a new plugin track. It is under "External Plugins".
+   The pictures of your expansions show after one more restart of the MPC.
 
 4. IMPORTANT: open the settings of the Steg track and set   MIDI Input Port   to the pads. As long
    as it stands on All Ports, a connected keyboard can set steps too.
@@ -36,7 +37,8 @@ TO UNINSTALL
 ------------
 
 Delete the two "yourmind music - VST - Steg" folders from "VST2 Plugins". If there is a folder "Steg"
-beside "VST2 Plugins", it holds your own Q-Link layout. Delete it too if you don't need it.
+beside "VST2 Plugins", it holds your own recordings, beats, grooves and Q-Link layout. Delete it only if
+you don't need them.
 
 PLEASE READ
 -----------

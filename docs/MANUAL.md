@@ -1,8 +1,8 @@
 # Steg: the manual
 
-For Steg and Steg Send 1.1.0. How to install both is in the [README](../README.md).
+For Steg and Steg Send 1.1.2. How to install both is in the [README](../README.md).
 
-**Contents:** [The drum list (TRACKS page)](#the-drum-list-tracks-page) · [Length](#length) · [Speed and swing](#speed-and-swing) · [Mute, solo and mute groups](#mute-solo-and-mute-groups) · [Patterns and song](#patterns-and-song) · [Load sounds (SOUNDS page)](#load-sounds-sounds-page) · [Record a sample onto a drum (RECORD page)](#record-a-sample-onto-a-drum-record-page) · [Steps and Q-Links](#steps-and-q-links) · [LFO page](#lfo-page) · [Recording with a count-in](#recording-with-a-count-in) · [Hear the drums while Steg plays](#hear-the-drums-while-steg-plays) · [Sends to the MPC](#sends-to-the-mpc) · [MIDI out: play other tracks with the steps](#midi-out-play-other-tracks-with-the-steps) · [Known limits](#known-limits)
+**Contents:** [The drum list (TRACKS page)](#the-drum-list-tracks-page) · [Length](#length) · [Speed and swing](#speed-and-swing) · [Mute, solo and mute groups](#mute-solo-and-mute-groups) · [Patterns and song](#patterns-and-song) · [Ready-made beats (BEATS page)](#ready-made-beats-beats-page) · [Groove (GROOVE page)](#groove-groove-page) · [Load sounds (SOUNDS page)](#load-sounds-sounds-page) · [Record a sample onto a drum (RECORD page)](#record-a-sample-onto-a-drum-record-page) · [Steps and Q-Links](#steps-and-q-links) · [LFO page](#lfo-page) · [Recording with a count-in](#recording-with-a-count-in) · [Hear the drums while Steg plays](#hear-the-drums-while-steg-plays) · [Sends to the MPC](#sends-to-the-mpc) · [MIDI out: play other tracks with the steps](#midi-out-play-other-tracks-with-the-steps) · [Known limits](#known-limits)
 
 ## The drum list (TRACKS page)
 
@@ -16,29 +16,29 @@ For Steg and Steg Send 1.1.0. How to install both is in the [README](../README.m
 
 ## Length
 
-- **ALL / TRACK:** with ALL, all drums have the same length. With TRACK, every drum has its own. Going back to ALL keeps the own lengths in memory.
+- **ALL / TRACK:** the switch says who gets what you do on this page: all 16 drums, or only the chosen one. The keys in the same frame follow it. In all, it counts for COPY BAR, PASTE BAR, CLEAR BAR, CLEAR LOCKS, LENGTH, DOUBLE, SPEED and SWING. With ALL, all drums have the same length. With TRACK, every drum has its own. Going back to ALL keeps the own lengths in memory.
 - **LENGTH:** tap it, choose a bar if needed, then hit a pad. That pad is the last step.
 - Pads behind the last step are dark red and do nothing, so the length can't change by accident. To make the pattern longer, use LENGTH or DOUBLE.
 - **DOUBLE:** makes the pattern twice as long and copies the steps with everything in them into the new half, up to 128 bars. With TRACK, only for the chosen drum.
-- **SETUP > Restart:** with own lengths, all drums start again together after 1 to 32 bars. OFF lets them drift.
-- COPY, PASTE and CLEAR work on the shown bar: all 16 drums with ALL, the chosen one with TRACK. A bar copied with TRACK can be pasted onto another drum. CLEAR LOCKS removes all locks in the shown bar and keeps the steps. CLEAR ALL removes all steps of all 16 drums and sets the length back to one bar. It turns red and asks first: tap it again within 4 seconds. Sounds and knob values stay. There is no undo yet. FOLLOW shows the bar that is playing.
+- **SETUP** (second page of the LFO button) **> Restart:** with own lengths, all drums start again together after 1 to 32 bars. OFF lets them drift.
+- COPY BAR, PASTE BAR and CLEAR BAR work on the shown bar: all 16 drums with ALL, the chosen one with TRACK. A bar copied with TRACK can be pasted onto another drum. CLEAR LOCKS removes all locks in the shown bar and keeps the steps. CLEAR BAR also sets speed and swing back to 1 x and 50 %. It clears one bar at a time and leaves the length as it is. Sounds and knob values stay. There is no undo yet. FOLLOW shows the bar that is playing.
 - **FULL VEL:** while it is lit, every new step gets the full velocity of 127, however softly you hit the pad. Steps that are already there keep theirs.
 - **STEP COPY:** tap the key, then the step to copy, then every pad it should go to, also in another bar or drum. Tap the key again to end it. A plugin can't see the SHIFT button, so this key stands in for it.
-- **Single steps:** hold a pad and tap COPY, then hold another pad and tap PASTE. Velocity and locks come along, also to another bar or drum. Hold several pads to paste the step onto all of them. If you copy several steps at once, they keep their distances and start at the first pad you hold. Hold a pad and tap CLEAR to clear the step with its locks, or CLEAR LOCKS to remove only the locks. The step and its velocity stay then.
+- **Single steps:** hold a pad and tap COPY BAR, then hold another pad and tap PASTE BAR. Velocity and locks come along, also to another bar or drum. Hold several pads to paste the step onto all of them. If you copy several steps at once, they keep their distances and start at the first pad you hold. Hold a pad and tap CLEAR BAR to clear the step with its locks, or CLEAR LOCKS to remove only the locks. The step and its velocity stay then.
 
 ## Speed and swing
 
-Both belong to the chosen drum. The keys - and + are on TRACKS, below the arrows for the bars. They are also on Q-Links 29 and 30.
+Every drum has its own. With the switch ALL / TRACK on ALL, a change goes to all 16 drums, on TRACK only to the chosen one. Only what you change is set: the speeds stay as they are when you turn the swing. The keys - and + are on TRACKS, below the arrows for the bars. They are also on Q-Links 29 and 30.
 
 - **SPEED:** 1/8, 1/4, 1/2, 3/4, 1, 3/2, 2 or 4 times as fast as the MPC. At 1/2 x, 16 steps take two bars, at 2 x half a bar. Length, Ratchets and Micro Timing go by the drum's own steps.
 - **SWING:** 50 % is straight. Up to 75 %, every second step comes later, as in the MPC's own swing. Micro Timing adds to it.
-- CREATE PATTERN stores both with the pattern, and EDIT brings them back. A change after that is only in the pattern once you tap UPDATE on SONG. The list of patterns shows a speed other than 1 x, or MIXED if the drums have different ones. CLEAR ALL sets them back to 1 x and 50 %.
+- CREATE PATTERN stores both with the pattern, and EDIT brings them back. A change after that is only in the pattern once you tap UPDATE on SONG. The list of patterns shows a speed other than 1 x, or MIXED if the drums have different ones. CLEAR BAR sets them back to 1 x and 50 %.
 - The tempo itself comes from the MPC. A plugin can't change it.
 
 ## Mute, solo and mute groups
 
-- **Mute:** press the main encoder in the drum list, or tap MUTE. Press again to turn it back on. A muted drum stops at once and sends no MIDI notes. Its light is red.
-- **Solo:** press the main encoder twice quickly, or tap SOLO. Only soloed drums play, and there can be several. Their lights are yellow. Another press turns it off.
+- **Mute:** press the main encoder in the drum list, or tap MUTE. Tap MUTE again to turn it back on. A muted drum stops at once and sends no MIDI notes. Its light is red.
+- **Solo:** press the main encoder a second time, or tap SOLO. A third press brings the drum back to normal. Only soloed drums play, and there can be several. Their lights are yellow.
 - **M GROUPS page:** press the SOUNDS button below the screen until it shows (SOUNDS, RECORD, M GROUPS, NAME). Choose one of the 8 groups, then tap its drums. A drum that starts cuts off the others in its group, for example a closed hi-hat the open one. Tap a drum again to take it out. A kit from the MPC brings its own mute groups. A muted drum cuts nothing off.
 
 ## Patterns and song
@@ -53,10 +53,35 @@ Both belong to the chosen drum. The keys - and + are on TRACKS, below the arrows
 
 While the song plays, TRACKS shows no running light, because what you change there is not in the song. **EDIT** brings a pattern to TRACKS, in place of the steps there. **UPDATE** stores TRACKS in the chosen pattern. **DELETE** also takes the pattern out of the song. These three ask first: tap again within 4 seconds. Conditions like 1ST TIME count from the start of each part.
 
+## Ready-made beats (BEATS page)
+
+150 drum beats of 1 to 8 bars in 20 styles, from pop, rock and punk to metal, jazz and cinema. Open the page with the key BEATS on SONG, or press the SONG button below the screen again.
+
+1. Choose a style at the left, then tap a beat or turn the main encoder in the list. You **listen** to it with your own sounds, also when the MPC is stopped. The MPC keeps its own tempo while it plays. The number beside the beat is the tempo it was made for.
+2. **LOAD ON TRACKS** puts it in place of the steps on TRACKS. If there are steps already, it asks first: tap again. **CREATE PATTERN** stores it as a pattern for the song and leaves TRACKS alone.
+
+- The beat finds its drums by the names of your sounds: Kick, Snare, Hat and so on. If a name says nothing, Steg takes the place the drum usually has in a kit. If a beat sounds wrong, load a kit with clear names, or name your sounds on the page NAME.
+- **SAVE TRACKS AS BEAT** keeps the steps on TRACKS as a beat of your own, up to 8 bars. It is in MY BEATS, in every project. RENAME and DELETE work for your own beats. The files are in the folder `Steg/Beats` beside `VST2 Plugins`.
+
+## Groove (GROOVE page)
+
+A groove makes a beat feel played: it moves the hits a little and makes them louder or softer. It has 16 places, one for each sixteenth of a bar. Your steps are not changed. Turn Amount to 0 % and the beat is as it was.
+
+1. Choose one of the 73 grooves in the list. They are sorted by style. **OFF** is the first one.
+2. **Amount** sets how much of it you hear, for all drums.
+3. The list at the left sets the **depth for each drum**. The kick can stay straight while the hi-hats swing. Press the main encoder to switch the chosen drum's groove off and on.
+4. The picture shows the groove. **VELOCITY:** drag a bar up for louder, down for softer. **TIMING:** drag to the left for early, to the right for late.
+
+- **The Q-Links turn:** DEPTH (drums 1 to 16), VELOCITY or TIMING (places 1 to 16). Choose it with the three keys, or press the GROOVE button below the screen again.
+- **SAVE** keeps a changed groove as your own, RENAME and DELETE work for these. The files are in the folder `Steg/Grooves` beside `VST2 Plugins`. A project keeps its groove, even without the file.
+- The groove also plays in the song and in the notes of MIDI out. It adds to Swing and Micro Timing. Right after Play, an early first step can only start on time.
+
 ## Load sounds (SOUNDS page)
 
 - The picture in front of a line shows what it is: a drum kit in green, an instrument (piano keys), a folder or a sample. Kits come first, then the instruments. Steg can't load instruments. In a very big folder, some instruments may show the drum kit for a moment, until Steg has looked into the file.
-- Tap a folder to open it. Drives with an `Expansions` folder show it at the top.
+- **EXPANSIONS**, where the page begins, lists all expansions from every drive with their names: the ones from the factory (on the MPC XL they are on the drive MPC Content), your own on the internal drive, and those on SD cards and USB drives. If the same one is on two drives, the drive stands behind its name.
+- The pictures of the expansions show after the MPC has been restarted once, because the MPC reads a plugin's pictures only when it starts. The same goes for an expansion you add later, and after an update of Steg. Until then you see a folder. There is room for 127 pictures.
+- **DRIVES** shows the drives instead: Internal, your cards and USB drives, and MPC Content. Tap a folder to open it, FOLDER UP goes back.
 - Tap a kit or a sample to **listen** to it. After that, the main encoder moves through the list and plays each one. Nothing is loaded yet.
 - MPC stopped: a kit plays its preview file, or its sounds one after another. MPC playing: you hear your own pattern with the new sounds.
 - **LOAD** (or pressing the main encoder) keeps it. A kit (.xpm, or .xtd as in the factory kits) fills all 16 tracks from pads A01 to A16, a sample goes to the shown track. Your steps stay. Without LOAD, your old sounds come back when you leave the page.
@@ -113,6 +138,8 @@ All of them except Bar, Drum Speed and Swing can be locked to a step.
 Pad colours: amber = step, magenta = step with a lock, green = held, white = playing now, dark red = behind the last step. While LENGTH waits: blue = inside, white = last step.
 
 ## LFO page
+
+SETUP is the second page of this button: press LFO below the screen again, or tap the key SETUP.
 
 8 LFOs for all drums, and a list of up to 32 connections that says what they move.
 

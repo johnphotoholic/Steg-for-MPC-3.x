@@ -178,7 +178,7 @@ static void timingTests()   // speed and swing
         lock(2, -10); CHECK(same(times(g, 1), {0, 1.8, 1.9, 5.5}));
     }
     {   // keys, texts, only the chosen drum, limits, CLEAR ALL
-        Rig g; auto& p = g.p; tap(g, P::kFaster); tap(g, P::kFaster); tap(g, P::kSwingMore); CHECK(p.speed_[0] == 6 && p.swing_[0] == 52 && p.speed_[1] == 4 && p.swing_[1] == 50);
+        Rig g; auto& p = g.p; p.set(P::kOwnLen, 1); g.run(); tap(g, P::kFaster); tap(g, P::kFaster); tap(g, P::kSwingMore); CHECK(p.speed_[0] == 6 && p.swing_[0] == 52 && p.speed_[1] == 4 && p.swing_[1] == 50);
         CHECK(words(p, P::kSpeedText, 0) == "SPEED 2 x" && words(p, P::kSwingText, 0) == "SWING 52 %" && words(p, P::kLenOf1, 0) == "2 x   16" && words(p, P::kLenOf1 + 1, 0) == "16");
         for (int i = 0; i < 20; ++i) tap(g, P::kSwingMore); CHECK(p.swing_[0] == 75); tap(g, P::kSwingLess); CHECK(p.swing_[0] == 74); for (int i = 0; i < 9; ++i) tap(g, P::kFaster); CHECK(p.speed_[0] == 7);
         p.chooseTrack(1); g.run(); CHECK(p.getInt(P::kSpeed) == 4 && p.getInt(P::kSwing) == 50); for (int i = 0; i < 9; ++i) tap(g, P::kSlower); tap(g, P::kSwingLess); CHECK(p.speed_[1] == 0 && p.swing_[1] == 50 && p.speed_[0] == 7);
@@ -193,7 +193,7 @@ static void timingTests()   // speed and swing
         for (int a : {28, 29}) { p.set(P::kLayLayer, 0); p.set(P::pickParam(a), 1); words(p, P::kLayText, 0); g.run(); } CHECK(p.slot_[0] == 28 && p.slot_[1] == 29);
     }
     {   // in patterns and in the song
-        Rig g; auto& p = g.p; click(g); p.set(P::kDecay, 40); p.set(P::kSpeed, 2); p.set(P::kSwing, 60); g.run(); set(g, {0, 1, 7});
+        Rig g; auto& p = g.p; click(g); p.set(P::kDecay, 40); p.set(P::kSpeed, 2); p.set(P::kSwing, 60); g.run(); p.speed_[1] = 4; set(g, {0, 1, 7});
         auto keep = [&](int slot) { std::unique_ptr<P::Pattern> x(p.patternFromTracks()); p.putPattern(slot, x.release()); }; keep(0); CHECK(p.patBars_[0] == 2 && words(p, P::kPatInfo1, 0) == "1/2 x   2 BARS"); p.step(1, 0, 0).on = 1; keep(0); CHECK(words(p, P::kPatInfo1, 0) == "MIXED   2 BARS"); p.step(1, 0, 0).on = 0; keep(0);
         p.set(P::kSpeed, 6); p.set(P::kSwing, 50); g.run(); keep(1); CHECK(p.patBars_[1] == 1); p.set(P::kSpeed, 4); g.run();
         p.part_[0] = P::packPart({0, 2, 0}); p.part_[1] = P::packPart({1, 1, 0}); p.partCount_ = 2; p.choosePart(0); p.set(P::kSongOn, 1); g.run();
@@ -546,6 +546,11 @@ static void newTests()
         g.playing = true; for (int i = 0; i < 260; ++i) { if (i % 9 == 0) { Browser::Entry e{Browser::Wav, "x", tmp + (i % 2 ? "/tone.wav" : "/click.wav")}; g.p.loadWavOn(i % 4, e); } if (i % 40 == 0) g.p.base_[i / 40 % 4][P::lTune] = 0.3f + 0.002f * (float)i; if (i % 70 < 60) g.run({}, 3); nap(4); }
         for (float x : g.rec) if (!std::isfinite(x) || std::fabs(x) > 8) { CHECK(false); break; }
     }
+    for (int i = 0; i < 6; ++i)   // Steg is removed while a stretched copy waits to be taken
+    {
+        Rig g; g.p.prepare(44100, 128); load(g, 0, "tone"); g.p.step(0, 0, 0).on = 1; g.p.base_[0][P::lStretch] = 0.4f; g.run({}, 2);
+        for (int k = 0; k < 400 && !g.p.order_.load(); ++k) { g.p.seen_[0].store(g.p.sound_[0]); nap(5); } CHECK(g.p.order_.load() != nullptr);
+    }
     {   // the offset moves the zero line: a sine on Pan goes to both sides, or only to one
         auto pan = [&](int depth, int offset, double& lo, double& hi)
         {
@@ -594,6 +599,50 @@ static void newTests()
     }
 }
 // The page RECORD: a stand-in for Steg Send hands over a sound, Steg records it, saves it and plays it.
+static void soundTests()   // the page SOUNDS: the expansions of all drives with their pictures, and the drives
+{
+    const std::string b = tmp + "/mpc"; CHECK(system(("rm -rf '" + b + "' && mkdir -p '" + b + "/nvme/Expansions/com.akaipro.drums/Kits' '" + b + "/nvme/Expansions/com.x.same' '" + b + "/nvme/MPC Documents' '" + b + "/synths/Expansions/com.akaipro.cdm' '" + b + "/synths/Expansions/Plain' '" + b + "/synths/Expansions/com.x.same' '" + b + "/storage' '" + b + "/media/My Card/Beats' '" + b + "/media/acvs-synths' '" + b + "/skins'").c_str()) == 0);
+    auto xml = [&](const char* at, const char* title, const char* img) { put(b + at + "/Expansion.xml", std::string("<?xml version=\"1.0\"?>\n<expansion version=\"2.0.0.0\">\n<title>") + title + "</title>\n<img>" + img + "</img></expansion>"); };
+    xml("/synths/Expansions/com.akaipro.cdm", "Classic Drum Machines", "a.png"); xml("/nvme/Expansions/com.akaipro.drums", " Drums &amp; Bass ", "b.jpg"); xml("/nvme/Expansions/com.x.same", "Same", "none.png"); xml("/synths/Expansions/com.x.same", "Same", "../a.png");
+    put(b + "/synths/Expansions/broken.txt", "x"); put(b + "/nvme/Expansions/com.akaipro.drums/Kits/One.wav", "x");
+    // pictures: a red PNG of 700 x 700, and one that is no picture
+    std::vector<uint8_t> red(700 * 700 * 4); for (size_t i = 0; i < red.size(); i += 4) { red[i] = 250; red[i + 3] = 255; } put(b + "/synths/Expansions/com.akaipro.cdm/a.png", Covers::png(red, 700, 700)); put(b + "/nvme/Expansions/com.akaipro.drums/b.jpg", "no picture at all");
+    put(b + "/skins/covers.png", Covers::png(std::vector<uint8_t>(44 * 44 * 4 * 128), 44, 44 * 128));
+    Browser::base() = b; Covers::dir() = b + "/skins";
+    auto fresh = [&](const char* run) { Covers& c = Covers::get(); c.ready_ = true; c.items_.clear(); c.strip_.clear(); c.todo_.clear(); c.changed_ = false; c.ready_ = false; { std::lock_guard<std::mutex> l(c.m_); c.read(); } if (run) c.run_ = run; };
+    fresh("one");
+    Browser w; w.open(Browser::kAll);
+    CHECK(w.rowText(0) == "Classic Drum Machines" && w.rowText(1) == "Drums & Bass" && w.rowText(2) == "Plain" && w.rowText(3) == "Same (Internal)" && w.rowText(4) == "Same (MPC Content)" && w.rowText(5) == " ");
+    CHECK(w.where() == "Expansions" && w.inExpansions() && w.rowKind(0) == 1 && w.rowCover(0) == 0);
+    int got = 0; for (int i = 0; i < 20 && got != 2; ++i) got = Covers::get().work(); CHECK(got == 2 && Covers::get().work() == 0);
+    CHECK(w.rowCover(0) == 0);   // the MPC still has the old strip
+    fresh("two"); CHECK(w.rowCover(0) > 0 && w.rowKind(0) == 0); CHECK(w.rowCover(1) == 0 && w.rowKind(1) == 1 && w.rowCover(3) == 0);
+    { const uint8_t* p = &Covers::get().strip_[(size_t)w.rowCover(0) * 44 * 44 * 4 + (22 * 44 + 22) * 4]; CHECK(p[0] == 250 && p[1] == 0 && p[3] == 255); const uint8_t* q = &Covers::get().strip_[(size_t)w.rowCover(0) * 44 * 44 * 4]; CHECK(q[3] == 0); }
+    const int first = w.rowCover(0); w.open(Browser::kAll); while (Covers::get().work()) {} CHECK(w.rowCover(0) == first);   // nothing is drawn twice
+    put(b + "/synths/Expansions/com.akaipro.cdm/a.png", Covers::png(red, 350, 700)); w.open(Browser::kAll); got = 0; for (int i = 0; i < 20 && got != 2; ++i) got = Covers::get().work(); CHECK(got == 2 && w.rowCover(0) == 0); fresh("three"); CHECK(w.rowCover(0) == first);   // a new picture waits for the next run
+    // the way back leads to the list the user came from
+    Browser::Entry e; CHECK(w.row(1, e)); w.open(e.path); CHECK(w.where() == "Drums & Bass" && w.inExpansions() && w.rowText(0) == "Kits" && w.rowCover(0) == 0); CHECK(w.row(0, e)); w.open(e.path); CHECK(w.rowText(0) == "One"); w.up(); CHECK(w.where() == "Drums & Bass"); w.up(); CHECK(w.where() == "Expansions"); w.up(); CHECK(w.where() == "Expansions");
+    w.open(""); while (w.lookOn()) {} CHECK(!w.inExpansions() && w.where() == "DRIVES" && w.rowText(0) == "Internal" && w.rowText(1) == "My Card" && w.rowText(2) == "MPC Content" && w.rowText(3) == "All folders of the MPC" && w.rowText(4) == " ");   // /storage is empty and no drive
+    CHECK(w.row(0, e)); w.open(e.path); CHECK(w.where() == "Internal" && w.rowText(0) == "Expansions" && w.rowText(1) == "MPC Documents"); CHECK(w.row(0, e)); w.open(e.path); CHECK(w.rowText(0) == "Drums & Bass" && !w.inExpansions()); w.up(); CHECK(w.where() == "Internal"); w.up(); CHECK(w.where() == "DRIVES");
+    CHECK(system(("mkdir '" + b + "/storage/x'").c_str()) == 0); w.open(""); CHECK(w.rowText(1) == "Internal (storage)");
+    // damaged files do no harm
+    put(b + "/skins/covers.txt", "junk\n"); fresh("four"); CHECK(Covers::get().items_.empty() && !Covers::get().strip_.empty()); put(b + "/skins/covers.png", "junk"); fresh("five"); w.open(Browser::kAll); while (Covers::get().work()) {} CHECK(w.rowCover(0) == 0 && w.rowKind(0) == 1);
+    {   // more expansions than places
+        put(b + "/skins/covers.png", Covers::png(std::vector<uint8_t>(44 * 44 * 4 * 128), 44, 44 * 128)); std::remove((b + "/skins/covers.txt").c_str()); fresh("six"); std::vector<std::string> f; const std::string pic = Covers::png(red, 20, 20);
+        for (int i = 0; i < 140; ++i) { const std::string d = b + "/many/e" + std::to_string(i); CHECK(system(("mkdir -p '" + d + "'").c_str()) == 0); put(d + "/Expansion.xml", "<title>x</title><img>p.png</img>"); put(d + "/p.png", pic); f.push_back(d); }
+        Covers::get().want(f); while (Covers::get().work()) {} fresh("seven"); int n = 0, top = 0; for (auto& d : f) if (const int k = Covers::get().frame(d)) { ++n; top = std::max(top, k); } CHECK(n == 127 && top == 127);
+        CHECK(system(("rm -rf '" + b + "/many/e139'").c_str()) == 0); Covers::get().want({f[0]}); while (Covers::get().work()) {} Covers::get().want({f[0], f[1]}); while (Covers::get().work()) {} fresh("eight"); CHECK(Covers::get().frame(f[0]) > 0 || Covers::get().frame(f[1]) > 0);
+    }
+    {   // in the plugin: SOUNDS begins with the expansions, the two keys change over
+        fresh("nine"); Rig g(false); g.p.prepare(44100, 128); auto until = [&](auto ok) { for (int i = 0; i < 300 && !ok(); ++i) { g.run(); nap(10); } return ok(); };
+        auto row = [&](int i) { return words(g.p, P::kRowText1 + i, 0); };
+        CHECK(until([&] { return row(0) == "Classic Drum Machines"; })); CHECK(until([&] { return g.p.getInt(P::kListKind) == 0; }));
+        g.p.set(P::kDrives, 1); CHECK(until([&] { return row(0) == "Internal" && g.p.getInt(P::kListKind) == 1; })); g.p.set(P::kAllExpansions, 1); CHECK(until([&] { return row(0) == "Classic Drum Machines" && g.p.getInt(P::kListKind) == 0; }));
+        CHECK(system(("rm -rf '" + b + "/nvme/Expansions' '" + b + "/synths/Expansions'").c_str()) == 0); Rig h(false); h.p.prepare(44100, 128); for (int i = 0; i < 300 && words(h.p, P::kRowText1, 0) != "Internal"; ++i) { h.run(); nap(10); } CHECK(words(h.p, P::kRowText1, 0) == "Internal");
+    }
+    Browser::base() = ""; Covers::dir() = ""; fresh("ten");
+}
+
 static void recTests()
 {
     struct Desk   // Steg with its page RECORD on the screen, and an audio track with Steg Send
@@ -712,7 +761,127 @@ static void recTests()
     }
 }
 
-int main(int argc, char** v)   // "rec", "new", "midi", "song", "timing", "layout", "lfo" or "steps" runs one part, for several at the same time
+static void switchTests()   // TRACKS: ALL or TRACK
+{
+    auto tap = [](Rig& g, int p) { g.p.set(p, 1); g.run(); };
+    Rig g; auto& p = g.p; for (int t = 0; t < 16; ++t) for (int s : {0, 20}) p.step(t, 0, s).on = 1; p.common_ = 32; p.swing_[5] = 66; g.run();
+    tap(g, P::kFaster); for (int t = 0; t < 16; ++t) CHECK(p.speed_[t] == 5 && p.swing_[t] == (t == 5 ? 66 : 50));   // only what was changed
+    tap(g, P::kSwingMore); for (int t = 0; t < 16; ++t) CHECK(p.speed_[t] == 5 && p.swing_[t] == 52);
+    p.chooseTrack(3); g.run(); p.set(P::kSwing, 70); g.run(); for (int t = 0; t < 16; ++t) CHECK(p.swing_[t] == 70);   // a Q-Link
+    p.set(P::kOwnLen, 1); g.run(); tap(g, P::kSlower); p.set(P::kSwing, 60); g.run(); for (int t = 0; t < 16; ++t) CHECK(p.speed_[t] == (t == 3 ? 4 : 5) && p.swing_[t] == (t == 3 ? 60 : 70));
+    p.chooseTrack(4); g.run(); CHECK(p.getInt(P::kSpeed) == 5); tap(g, P::kClear);   // TRACK: this drum's bar, speed and swing
+    for (int t = 0; t < 16; ++t) CHECK(p.step(t, 0, 0).on == (t != 4) && p.step(t, 1, 4).on && p.speed_[t] == (t == 3 || t == 4 ? 4 : 5) && p.swing_[t] == (t == 3 ? 60 : t == 4 ? 50 : 70));
+    CHECK(p.getInt(P::kSpeed) == 4 && p.getInt(P::kSwing) == 50); p.set(P::kOwnLen, 0); g.run(); tap(g, P::kClear);
+    for (int t = 0; t < 16; ++t) CHECK(!p.step(t, 0, 0).on && p.step(t, 1, 4).on && p.speed_[t] == 4 && p.swing_[t] == 50); CHECK(p.common_ == 32);
+    tap(g, P::kFaster); g.press(2, 100); tap(g, P::kClear); CHECK(p.speed_[0] == 5 && !p.cur(2).on); g.release(2);   // with a pad held: only the step
+}
+static void beatsTests()   // the pages BEATS and GROOVE; the beats themselves are tested in test_beats.cpp
+{
+    using V = std::vector<double>;
+    auto times = [](Rig& g, double from, double to, bool play = true) {   // when something begins to sound, in steps
+        V v; g.playing = play; g.rec.clear(); const double end = to * 5512.5; g.ppq = 0; while ((double)g.rec.size() < end) g.run(); g.playing = false; int quiet = 10000;
+        for (size_t i = 0; i < g.rec.size(); ++i) { if (std::fabs(g.rec[i]) > 1e-3f) { if (quiet > 100 && (double)i >= from * 5512.5) v.push_back((double)i / 5512.5); quiet = 0; } else ++quiet; }
+        g.run({}, 40); return v; };
+    auto same = [](const V& a, const V& b) { bool ok = a.size() == b.size(); for (size_t i = 0; ok && i < a.size(); ++i) ok = std::fabs(a[i] - b[i]) < 0.012; if (!ok) { std::printf("got:"); for (double x : a) std::printf(" %.3f", x); std::printf("\n"); } return ok; };
+    auto all = [](Rig& g) { for (int s = 0; s < 16; ++s) g.p.step(0, 0, s).on = 1; };
+    for (int block : {128, 77, 512})
+    {   // timing: all steps, early and late, at every speed, with Amount and depth, and with the sum of all three
+        Rig g; g.block = block; click(g); g.p.set(P::kDecay, 40); for (int s : {0, 1, 2, 5}) g.p.step(0, 0, s).on = 1; g.run();
+        CHECK(same(times(g, 0, 15.9), {0, 1, 2, 5}));
+        g.p.set(P::kGrTime1 + 1, 40); g.p.set(P::kGrTime1 + 2, -30); g.p.set(P::kGrTime1 + 5, 50); g.run();
+        CHECK(same(times(g, 0, 15.9), {0, 1.4, 1.7, 5.5}));
+        g.p.set(P::kGrAmount, 50); g.run(); CHECK(same(times(g, 0, 15.9), {0, 1.2, 1.85, 5.25}));
+        g.p.set(P::kGrDepth1, 50); g.run(); CHECK(same(times(g, 0, 15.9), {0, 1.1, 1.925, 5.125}));
+        g.p.set(P::kGrDepth1, 0); g.run(); CHECK(same(times(g, 0, 15.9), {0, 1, 2, 5}));
+        g.p.set(P::kGrDepth1, 100); g.p.set(P::kGrDepth1 + 1, 0); g.p.set(P::kGrAmount, 100); g.p.set(P::kSwing, 75); g.run(); CHECK(same(times(g, 0, 15.9), {0, 1.9, 1.7 + 0, 5.999}) || same(times(g, 0, 15.9), {0, 1.7, 1.9, 5.999}));
+        g.p.set(P::kSwing, 50); g.p.set(P::kSpeed, 2); g.run(); CHECK(same(times(g, 0, 31.9), {0, 1.7, 4, 10}));   // half speed: steps on 0, 2, 4, 10 of the bar
+        g.p.set(P::kSpeed, 6); g.run(); CHECK(same(times(g, 0, 7.9), {0, .5 + .2, 1.4, 2.5 - .15}));                // double speed: between two sixteenths the values blend; 2.5 is between 2 (-30) and 3 (0)
+        // the first step of the bar early: each time but the first, when Play leaves no room for it
+        g.p.set(P::kSpeed, 4); for (int s = 0; s < 16; ++s) { g.p.set(P::kGrTime1 + s, 0); g.p.step(0, 0, s).on = s == 0; } g.p.set(P::kGrTime1, -50); g.run(); CHECK(same(times(g, 0, 40), {0, 15.5, 31.5}));
+    }
+    {   // the same as before to the last bit, if the groove is flat, or Amount or depth is 0
+        auto sound = [&](int how) { Rig g; all(g); g.p.set(P::kSwing, 63); g.p.step(0, 0, 3).locks = 1u << P::lMicro; g.p.step(0, 0, 3).v[P::lMicro] = 9000; if (how) for (int i = 0; i < 16; ++i) { g.p.set(P::kGrVel1 + i, -60); g.p.set(P::kGrTime1 + i, 20 - 3 * i); } if (how == 1) g.p.set(P::kGrAmount, 0); if (how == 2) g.p.set(P::kGrDepth1, 0); g.run(); g.rec.clear(); g.playing = true; g.run({}, 700); return g.rec; };
+        const auto a = sound(0); CHECK(sound(1) == a); CHECK(sound(2) == a); CHECK(sound(3) != a);
+    }
+    {   // velocity, only for the drum that has a depth; the steps themselves stay as they are
+        Rig g; click(g, 0); for (int s : {0, 4, 8}) { g.p.step(0, 0, s).on = 1; g.p.step(0, 0, s).vel = 100; } g.p.set(P::kGrVel1 + 4, -50); g.p.set(P::kGrVel1 + 8, 20); g.run();
+        auto top = [&](int s) { return g.peak((size_t)((s - 0.2) * 5512.5 < 0 ? 0 : (s - 0.2) * 5512.5), (size_t)((s + 0.8) * 5512.5)); };
+        times(g, 0, 15); const float a = top(0), b = top(4), c = top(8); std::printf("loudness %.3f %.3f %.3f\n", a, b, c); CHECK(b < a * 0.75f && c > a * 1.03f); CHECK(g.p.step(0, 0, 4).vel == 100 && g.p.step(0, 0, 4).locks == 0);
+        // in the song too, where each part counts its own steps
+        std::unique_ptr<P::Pattern> x(g.p.patternFromTracks()); g.p.putPattern(0, x.release()); g.p.part_[0] = P::packPart({0, 1, 0}); g.p.partCount_ = 1; g.p.set(P::kSongOn, 1); g.p.set(P::kGrTime1 + 4, 50); g.p.set(P::kGrTime1 + 8, -50); g.run(); CHECK(same(times(g, 0, 31.9), {0, 4.5, 7.5, 16, 20.5, 23.5}));
+        // saved with the project; one from before 1.1.1 opens without a groove
+        std::vector<uint8_t> st = g.p.internalSaveState(); std::unique_ptr<Rig> h(new Rig); h->p.internalLoadState(st.data(), st.size()); h->run(); CHECK(h->p.getInt(P::kGrTime1 + 4) == 50 && h->p.getInt(P::kGrVel1 + 8) == 20);
+        std::vector<uint8_t> old; mpc::readFile("plugins/Steg/tests/state-0.6.0.bin", old); if (!old.empty()) { std::unique_ptr<Rig> k(new Rig); k->p.internalLoadState(old.data(), old.size()); k->run(); CHECK(k->p.getInt(P::kGrAmount) == 100 && k->p.getInt(P::kGrDepth1 + 9) == 100 && k->p.getInt(P::kGrTime1) == 0); }
+    }
+    auto until = [](Rig& g, int page, auto f) { for (int i = 0; i < 300; ++i) { g.run(); if (page) words(g.p, page, 0); if (f()) return true; nap(5); } return false; };
+    auto look = [](Rig& g, int page, int ms) { for (int i = 0; i < ms / 5; ++i) { g.run(); if (page) words(g.p, page, 0); nap(5); } };
+    const std::string home = tmp + "/Steg";
+    {   // GROOVE: list, styles, own changes, saving, renaming, deleting, the depth of a drum
+        Rig g; auto& p = g.p; p.prepare(44100, 128);
+        auto tap = [&](int k) { p.set(k, 1); look(g, P::kGrText, 60); };
+        auto row = [&](int i) { return words(p, P::kGrText1 + i, 0); };
+        CHECK(until(g, P::kGrText, [&] { return row(0) == "No Groove"; })); look(g, P::kGrText, 40); CHECK(p.getInt(P::kGrState1) == 2 && p.getInt(P::kGrState1 + 1) == 1); std::printf("grooves: %zu, %s | %s | %s\n", p.grooves_.size(), row(1).c_str(), row(2).c_str(), words(p, P::kGrInfo1 + 1, 0).c_str());
+        const std::string first = row(1); tap(P::kGrRow1 + 1); CHECK(p.grSel_ == 1 && p.getInt(P::kGrState1 + 1) == 2 && !p.changed()); bool any = false; for (int i = 0; i < 32; ++i) any = any || p.getInt(P::kGrVel1 + i) != 0; CHECK(any);
+        p.set(P::kGrVel1 + 4, 77); look(g, P::kGrText, 60); CHECK(words(p, P::kGrText, 0).find("STEP 5:  +77 %,  ") == 0); CHECK(p.changed());
+        tap(P::kGrNext); CHECK(row(0) != first && !p.changed()); CHECK(p.grooves_[1].path.empty() && std::string(p.grooves_[1].g.name) == "Last Edit" && p.grooves_[1].g.vel[4] == 77);
+        const std::string style = p.grooves_[(size_t)p.grSel_].g.style; tap(P::kGrPrev); CHECK(p.grooves_[(size_t)p.grSel_].g.style != style); tap(P::kGrPrev); CHECK(p.grSel_ == 1 && p.getInt(P::kGrVel1 + 4) == 77);
+        for (int i = 0; i < 40; ++i) tap(P::kGrNext); for (int i = 0; i < 40; ++i) { tap(P::kGrPrev); CHECK(p.grSel_ >= 0 && p.grTop_ <= p.grSel_ && p.grSel_ < p.grTop_ + 5); }
+        while (p.grSel_ != 1) tap(P::kGrNext);
+        p.setNormalised(P::kGrWheel, p.getNormalised(P::kGrWheel) + 0.01f); look(g, P::kGrText, 60); CHECK(p.grSel_ == 2); p.setNormalised(P::kGrWheel, p.getNormalised(P::kGrWheel) - 0.01f); look(g, P::kGrText, 60); CHECK(p.grSel_ == 1 && p.getInt(P::kGrVel1 + 4) == 77);
+        tap(P::kGrSave); std::printf("%s\n", words(p, P::kGrText, 0).c_str()); CHECK(p.grSel_ >= 0 && !p.filePath(201).empty()); CHECK(beats::filesIn(home + "/Grooves", ".steggroove").size() == 1); CHECK(std::string(p.grooves_[(size_t)p.grSel_].g.name) == "My Groove");
+        tap(P::kGrSave); CHECK(words(p, P::kGrText, 0) == "IT IS SAVED ALREADY"); p.set(P::kGrTime1 + 2, -33); look(g, P::kGrText, 40); tap(P::kGrSave); CHECK(beats::filesIn(home + "/Grooves", ".steggroove").size() == 1 && !p.changed());
+        // its name
+        look(g, P::kGrNameText, 60); CHECK(words(p, P::kGrNameText, 0) == "My Groove_"); for (char c : std::string("ZX")) { p.set(P::kNameKey1 + (int)std::string("1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM").find(c), 1); look(g, P::kGrNameText, 40); } CHECK(words(p, P::kGrNameText, 0) == "Zx_");
+        look(g, P::kGrText, 100); CHECK(mpc::detail::fileExists(home + "/Grooves/Zx.steggroove") && beats::filesIn(home + "/Grooves", ".steggroove").size() == 1 && std::string(p.grooves_[(size_t)p.grSel_].g.name) == "Zx" && p.getInt(P::kGrTime1 + 2) == -33);
+        // another Steg with this project finds it by its steps
+        std::vector<uint8_t> st = p.internalSaveState(); { std::unique_ptr<Rig> h(new Rig); h->p.internalLoadState(st.data(), st.size()); h->p.prepare(44100, 128); CHECK(until(*h, P::kGrText, [&] { return h->p.grSel_ > 0; })); CHECK(std::string(h->p.grooves_[(size_t)h->p.grSel_].g.name) == "Zx"); }
+        tap(P::kGrDelete); CHECK(p.getInt(P::kGrAsk) == 1 && mpc::detail::fileExists(home + "/Grooves/Zx.steggroove")); look(g, P::kGrText, 420); tap(P::kGrDelete); CHECK(!mpc::detail::fileExists(home + "/Grooves/Zx.steggroove") && p.getInt(P::kGrAsk) == 0); CHECK(p.getInt(P::kGrTime1 + 2) == -33);
+        tap(P::kGrDelete); CHECK(words(p, P::kGrText, 0) == "ONLY FOR YOUR OWN GROOVES");
+        p.chooseTrack(3); g.run(); p.set(P::kGrPress, p.getBool(P::kGrPress) ? 0 : 1); look(g, P::kGrText, 60); CHECK(p.getInt(P::kGrDepth1 + 3) == 0 && words(p, P::kGrDepth1 + 3, 0) == "OFF" && p.getInt(P::kGrDepth1) == 100); p.set(P::kGrPress, p.getBool(P::kGrPress) ? 0 : 1); look(g, P::kGrText, 60); CHECK(p.getInt(P::kGrDepth1 + 3) == 100);
+    }
+    {   // BEATS: a kit whose drums lie in another order
+        Rig g(false); auto& p = g.p; const char* kit[] = {"Hat Closed", "Snare Fat", "Vox", "Kick Deep", "Clap", "Hat Open", "Crash"}; for (int t = 0; t < 7; ++t) { click(g, t); p.source_[t].name = kit[t]; }
+        p.prepare(44100, 128); auto tap = [&](int k) { p.set(k, 1); look(g, P::kBtText, 60); };
+        CHECK(until(g, P::kBtText, [&] { return words(p, P::kBtText1, 0) != " "; })); look(g, P::kBtText, 40);
+        std::printf("styles: %zu, first: %s, %s, %s\n", p.btStyles_.size(), words(p, P::kBtStyleText1 + 1, 0).c_str(), words(p, P::kBtText1, 0).c_str(), words(p, P::kBtInfo1, 0).c_str()); CHECK(p.btStyles_.size() == 21 && p.getInt(P::kBtStyleState1 + 1) == 2);
+        // the MPC stands still: the beat plays at its own tempo, and TRACKS stays empty
+        tap(P::kBtRow1); CHECK(p.beat_.load() && p.getInt(P::kBtPlays) == 1 && p.getInt(P::kBtState1) == 3 && !p.anySteps()); std::printf("%s | %s\n", words(p, P::kBtText, 0).c_str(), words(p, P::kBtMissing, 0).c_str());
+        beats::Beat b; CHECK(P::readBeat(*p.chosenBeat(), b)); { const P::Pattern* x = p.beat_.load(); for (const beats::Line& d : b.lines) { const int t = d.role == beats::Kick ? 3 : d.role == beats::Snare ? 1 : d.role == beats::Hat ? 0 : d.role == beats::OpenHat ? 5 : -1; if (t >= 0) for (const beats::Hit& h : d.hits) CHECK(x->at(t, h.at) && x->at(t, h.at)->vel == h.vel); } }
+        g.rec.clear(); look(g, P::kBtText, 30); { const uint32_t n = p.hitNo_[3]; int samples = 0; while (samples < 44100 * 60 / b.bpm * 4) { g.run(); samples += 128; if (samples % 12800 == 0) words(p, P::kBtText, 0); } int want = 0; for (const beats::Line& d : b.lines) if (d.role == beats::Kick) for (const beats::Hit& h : d.hits) want += h.at < 16; std::printf("kicks in a bar: %u of %d\n", p.hitNo_[3] - n, want); CHECK(std::abs((int)(p.hitNo_[3] - n) - want) <= 1); CHECK(g.peak(0, g.rec.size()) > 0.1f); }
+        tap(P::kBtRow1); CHECK(!p.beat_.load() && p.getInt(P::kBtPlays) == 0); { const uint32_t n = p.hitNo_[3]; g.run({}, 800); CHECK(p.hitNo_[3] == n && p.run_ < 0); }
+        // with the MPC: in place of TRACKS, which comes back when the page is left
+        p.step(2, 0, 0).on = 1; g.ppq = 0; g.playing = true; look(g, P::kBtText, 30); tap(P::kBtRow1 + 1); { const uint32_t n = p.hitNo_[2]; for (int i = 0; i < 1400; ++i) { g.run(); if (i % 100 == 0) words(p, P::kBtText, 0); } CHECK(p.hitNo_[2] == n); }
+        nap(1300); look(g, 0, 60); CHECK(!p.beat_.load()); { const uint32_t n = p.hitNo_[2]; g.run({}, 1400); CHECK(p.hitNo_[2] >= n + 1); } g.playing = false; g.run();
+        // LOAD asks if there are steps, then the beat is on TRACKS; sounds and knobs stay
+        p.set(P::kCutoff, 500); g.run(); look(g, P::kBtText, 60); tap(P::kBtLoad); CHECK(p.getInt(P::kBtAsk) == 1 && p.step(2, 0, 0).on); look(g, P::kBtText, 420); tap(P::kBtLoad); CHECK(p.getInt(P::kBtAsk) == 0 && !p.step(2, 0, 0).on && p.anySteps()); CHECK(p.trackName(3, 20) == "Kick Deep" && std::fabs(p.get(P::kCutoff) - 500) < 1); std::printf("%s | %s\n", words(p, P::kInfo, 0).c_str(), words(p, P::kBtText, 0).c_str()); CHECK(!p.beatGiven_);
+        { CHECK(P::readBeat(*p.chosenBeat(), b)); CHECK(p.lengthOf(3) == b.steps); std::unique_ptr<P::Pattern> now(p.patternFromTracks()), want(p.patternFromBeat(b)); CHECK(now->steps.size() == want->steps.size()); }
+        // NEW PATTERN has the name of the beat
+        tap(P::kBtNew); CHECK(p.patBars_[0] == b.bars() && b.name.find(p.patternName(0)) == 0); CHECK(words(p, P::kBtText, 0) == "PATTERN 1 CREATED, SEE SONG");
+        // SAVE keeps everything of the steps
+        p.step(3, 0, 0).locks = 1u << P::lCutoff | 1u << P::lStretch; p.step(3, 0, 0).v[P::lCutoff] = 777; p.step(3, 0, 0).v[P::lStretch] = 4; p.speed_[4] = 2; p.set(P::kOwnLen, 1); g.run(); p.len_[4] = 13; tap(P::kBtSave); std::printf("%s\n", words(p, P::kBtText, 0).c_str()); CHECK(p.btStyle_ == 0 && words(p, P::kBtText1, 0) == "My Beat" && mpc::detail::fileExists(home + "/Beats/My Beat.stegbeat"));
+        { CHECK(P::readBeat(*p.chosenBeat(), b)); std::unique_ptr<P::Pattern> a(p.patternFromTracks()), c(p.patternFromBeat(b)); std::printf("%zu %zu %d\n", a->steps.size(), c->steps.size(), c->own); CHECK(a->steps.size() == c->steps.size() && c->own); for (int t = 0; t < 16; ++t) for (int i = 0; i < a->len[t]; ++i) { const auto *x = a->at(t, i), *y = c->at(t, i); CHECK(!x == !y); if (x && y) { CHECK(x->vel == y->vel && x->locks == y->locks); for (int k = 0; k < P::kLocks; ++k) if (x->locks >> k & 1) CHECK(x->v[k] == y->v[k]); CHECK(a->speed[t] == c->speed[t] && a->len[t] == c->len[t]); } } }
+        tap(P::kBtSave); CHECK(words(p, P::kBtText1 + 1, 0) == "My Beat 2" && p.btSel_ == 1);
+        look(g, P::kBtNameText, 60); CHECK(words(p, P::kBtNameText, 0) == "My Beat 2_"); p.set(P::kNameKey1 + 39, 1); look(g, P::kBtNameText, 60); CHECK(words(p, P::kBtNameText, 0) == "Chorus_"); look(g, P::kBtText, 100); CHECK(mpc::detail::fileExists(home + "/Beats/Chorus.stegbeat") && !mpc::detail::fileExists(home + "/Beats/My Beat 2.stegbeat") && words(p, P::kBtText1, 0) == "Chorus" && p.btSel_ == 0 && p.btStyle_ == 0);
+        tap(P::kBtDelete); look(g, P::kBtText, 420); tap(P::kBtDelete); CHECK(!mpc::detail::fileExists(home + "/Beats/Chorus.stegbeat") && words(p, P::kBtText1, 0) == "My Beat" && words(p, P::kBtText1 + 1, 0) == " ");
+        put(home + "/Beats/Junk.stegbeat", "STEG BEAT 1\nname: Junk\n"); look(g, 0, 1300); look(g, P::kBtText, 60); for (int i = 0; i < 2; ++i) tap(P::kBtRow1 + i); CHECK(!p.beat_.load() || p.chosenBeat()->name != "Junk");
+        // every style and every beat, with pages and the encoder, while it plays
+        g.ppq = 0; g.playing = true; int heard = 0; for (int s = 1; s < 21; ++s) { p.btMoves_[0] += 1; look(g, P::kBtText, 25); const int n = (int)p.btStyles_[(size_t)p.btStyle_].rows.size(); for (int i = 0; i < n; ++i) { p.btMoves_[1] += 1; look(g, P::kBtText, 15); heard += p.beat_.load() != nullptr; CHECK(p.btSel_ >= p.btTop_ && p.btSel_ < p.btTop_ + 10); } tap(P::kBtNext); tap(P::kBtPrev); tap(P::kBtStyleNext); tap(P::kBtStylePrev); } std::printf("%d beats heard\n", heard); CHECK(heard >= 148);
+        g.playing = false; look(g, P::kBtText, 100); CHECK(p.oldPatterns_.size() < 4);
+    }
+    {   // no sounds at all: the usual order, and a word about it
+        Rig g(false); g.p.prepare(44100, 128); until(g, P::kBtText, [&] { return words(g.p, P::kBtText1, 0) != " "; }); g.p.set(P::kBtRow1, 1); look(g, P::kBtText, 60); CHECK(g.p.beat_.load()); CHECK(words(g.p, P::kBtMissing, 0).find("NO SOUNDS YET") == 0); g.p.set(P::kBtLoad, 1); look(g, P::kBtText, 80); CHECK(g.p.step(0, 0, 0).on);
+    }
+    {   // MIDI out: the notes move with the groove, and their velocities too
+        struct Log { int64_t due; uint8_t type, channel, note, velocity; };
+        void* lib = dlopen(STEG_ALSA, RTLD_NOW); CHECK(lib); Log* log = (Log*)dlsym(lib, "fake_log"); int* count = (int*)dlsym(lib, "fake_count");
+        Rig g; for (int s : {0, 4, 8}) g.p.step(0, 0, s).on = 1; g.p.set(P::kGrTime1 + 4, 40); g.p.set(P::kGrTime1 + 8, -40); g.p.set(P::kGrVel1 + 4, -50); g.p.set(P::kMidiOut, 1); g.p.prepare(44100, 128); nap(60); g.run({}, 30); nap(20); *count = 0;
+        g.playing = true; const int64_t t0 = MidiOut::now(); for (int64_t n = 0; n * g.block < 1.4 * 44100; ++n) { while (MidiOut::now() - t0 < n * g.block * 1000000000LL / 44100) std::this_thread::sleep_for(std::chrono::microseconds(200)); g.run(); }
+        std::vector<Log> on; for (int i = 0; i < *count; ++i) if (log[i].type == 6 && log[i].channel == 0) on.push_back(log[i]);
+        CHECK(on.size() == 3); if (on.size() == 3) { const double a = (on[1].due - on[0].due) / 1e6, b = (on[2].due - on[0].due) / 1e6; std::printf("MIDI: %.1f and %.1f ms, velocity %d %d\n", a, b, on[0].velocity, on[1].velocity); CHECK(std::fabs(a - 550) < 6 && std::fabs(b - 950) < 6 && on[1].velocity == 50 && on[0].velocity == 100); }
+        g.playing = false; g.run({}, 3);
+    }
+}
+int main(int argc, char** v)   // "rec", "sounds", "new", "midi", "song", "timing", "layout", "lfo" or "steps" runs one part, for several at the same time
 {
     char dir[] = "/tmp/stegXXXXXX"; tmp = mkdtemp(dir); wavFile(tmp + "/click.wav", 3000, 8); wavFile(tmp + "/tone.wav", 440, 3000);
     const std::string part = argc > 1 ? v[1] : "";
@@ -724,6 +893,8 @@ int main(int argc, char** v)   // "rec", "new", "midi", "song", "timing", "layou
     if (part.empty() || part == "lfo") lfoTests();
     if (part.empty() || part == "new") newTests();
     if (part.empty() || part == "rec") recTests();
+    if (part.empty() || part == "beats") { switchTests(); beatsTests(); }
+    if (part.empty() || part == "sounds") soundTests();
     if (!part.empty() && part != "steps") { std::printf(fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0; }
     {   // a pad sets a step silently; a tap clears it
         Rig g; g.press(0, 90); g.release(0); g.run({}, 50);
@@ -1016,9 +1187,10 @@ int main(int argc, char** v)   // "rec", "new", "midi", "song", "timing", "layou
     {   // mute and solo: with the encoder press, with the keys, saved, and the MIDI notes are covered in midiTests
         Rig g; click(g, 0); click(g, 1); click(g, 2); for (int t : {0, 1, 2}) { g.p.set(P::kTrackTap1 + t, 1); g.run(); g.press(t * 4, 127); g.release(t * 4); } g.p.set(P::kTrackTap1, 1); g.run({}, 60);
         auto hits = [&] { g.playing = false; g.run({}, 60); g.ppq = 0; g.playing = true; g.rec.clear(); g.run({}, 680); return g.hits(); };
-        auto press = [&] { g.p.set(P::kMixPress, 1); g.run(); };
-        CHECK(hits() == 3); press(); CHECK(g.p.mix_[0] == 1); CHECK(hits() == 2); press(); CHECK(g.p.mix_[0] == 0 && hits() == 3);
-        press(); g.run({}, 20); press(); CHECK(g.p.mix_[0] == 2); CHECK(hits() == 1); press(); CHECK(g.p.mix_[0] == 0 && hits() == 3);   // quickly twice = solo
+        auto press = [&] { g.p.set(P::kMixPress, g.p.getBool(P::kMixPress) ? 0 : 1); g.run(); };   // as the MPC does it
+        CHECK(hits() == 3); press(); CHECK(g.p.mix_[0] == 1); CHECK(hits() == 2); press(); CHECK(g.p.mix_[0] == 2); CHECK(hits() == 1); press(); CHECK(g.p.mix_[0] == 0 && hits() == 3);   // mute, solo, on: also slowly
+        for (int i = 1; i <= 12; ++i) { press(); CHECK(g.p.mix_[0] == i % 3); }                                    // and as fast as it goes
+        { std::vector<uint8_t> s2; press(); s2 = g.p.internalSaveState(); Rig h; h.p.internalLoadState(s2.data(), s2.size()); h.run({}, 3); CHECK(h.p.mix_[0] == 1); press(); press(); }   // opening a project is no press
         g.p.set(P::kSolo, 1); g.run(); g.p.set(P::kTrackTap1 + 1, 1); g.run(); g.p.set(P::kSolo, 1); g.run(); CHECK(hits() == 2); g.p.set(P::kMute, 1); g.run(); CHECK(g.p.mix_[1] == 1 && hits() == 1);
         std::vector<uint8_t> st; g.p.choke_[5] = 3; g.p.saveExtraState(st); Rig h; h.p.loadExtraState(st.data(), st.size()); h.run(); CHECK(h.p.mix_[0] == 2 && h.p.mix_[1] == 1 && h.p.choke_[5] == 3 && h.p.choke_[4] == 0);
         for (size_t n = 0; n < st.size(); n += 7) { Rig k; k.p.loadExtraState(st.data(), n); k.run(); if (n > 700) n += 400; }   // cut off anywhere

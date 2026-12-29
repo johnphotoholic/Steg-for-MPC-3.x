@@ -2,6 +2,10 @@
 
 **The Elektron-style sequencing workflow, now on your MPC.** Steg is a full step sequencer with 16 sample tracks, parameter locks, and pattern and song mode. Your 16 pads are the steps. By yourmind music.
 
+[![Watch the Steg tutorial on YouTube](docs/screenshots/tutorial.jpg)](https://youtu.be/hdB9zkR_fhs)
+
+**▶ [Watch the tutorial on YouTube](https://youtu.be/hdB9zkR_fhs)**
+
 ![Steg's first page: 16 drums, the bars of the pattern and the heart monitor](docs/screenshots/tracks.png)
 
 ## What it does

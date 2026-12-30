@@ -1,6 +1,20 @@
 [
   {
     "id": "steg",
+    "version": "1.2.2",
+    "device": "MPC XL (Gen2)",
+    "firmware": "3.11",
+    "date": "2026-12-30"
+  },
+  {
+    "id": "steg-send",
+    "version": "1.2.2",
+    "device": "MPC XL (Gen2)",
+    "firmware": "3.11",
+    "date": "2026-12-30"
+  },
+  {
+    "id": "steg",
     "version": "1.2.0",
     "device": "MPC XL (Gen2)",
     "firmware": "3.11",

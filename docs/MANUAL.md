@@ -1,8 +1,8 @@
 # Steg: the manual
 
-For Steg and Steg Send 1.2.0. How to install both is in the [README](../README.md).
+For Steg and Steg Send 1.2.2. How to install both is in the [README](../README.md).
 
-**Contents:** [The drum list (TRACKS page)](#the-drum-list-tracks-page) · [Length](#length) · [Speed and swing](#speed-and-swing) · [Mute, solo and mute groups](#mute-solo-and-mute-groups) · [Patterns and song](#patterns-and-song) · [Ready-made beats (BEATS page)](#ready-made-beats-beats-page) · [Groove (GROOVE page)](#groove-groove-page) · [Mixer (MIXER page)](#mixer-mixer-page) · [Undo and reset](#undo-and-reset) · [Load sounds (SOUNDS page)](#load-sounds-sounds-page) · [Record a sample onto a drum (RECORD page)](#record-a-sample-onto-a-drum-record-page) · [Steps and Q-Links](#steps-and-q-links) · [LFO page](#lfo-page) · [Recording with a count-in](#recording-with-a-count-in) · [Hear the drums while Steg plays](#hear-the-drums-while-steg-plays) · [Sends to the MPC](#sends-to-the-mpc) · [MIDI out: play other tracks with the steps](#midi-out-play-other-tracks-with-the-steps) · [Known limits](#known-limits)
+**Contents:** [The drum list (TRACKS page)](#the-drum-list-tracks-page) · [Length](#length) · [Speed and swing](#speed-and-swing) · [Mute, solo and mute groups](#mute-solo-and-mute-groups) · [Patterns and song](#patterns-and-song) · [Ready-made beats (BEATS page)](#ready-made-beats-beats-page) · [Groove (GROOVE page)](#groove-groove-page) · [Mixer (MIXER page)](#mixer-mixer-page) · [Undo and reset](#undo-and-reset) · [Load sounds (SOUNDS page)](#load-sounds-sounds-page) · [Record a sample onto a drum (RECORD page)](#record-a-sample-onto-a-drum-record-page) · [Steps and Q-Links](#steps-and-q-links) · [LFO page](#lfo-page) · [Automation (AUTO page)](#automation-auto-page) · [Recording with a count-in](#recording-with-a-count-in) · [Hear the drums while Steg plays](#hear-the-drums-while-steg-plays) · [Sends to the MPC](#sends-to-the-mpc) · [MIDI out: play other tracks with the steps](#midi-out-play-other-tracks-with-the-steps) · [Known limits](#known-limits)
 
 The buttons below the screen: TRACKS, SONG, SOUNDS, Q-LINKS, LFO, GROOVE, MIXER, SETUP. The MPC shows six at once and scrolls to the others with < and >. Several have more than one page: press the button again.
 
@@ -23,7 +23,7 @@ Every key on the screen looks pushed in for a moment when you tap it.
 ## Length
 
 - **ALL / TRACK:** this key says who gets what you do on this page: all 16 drums (orange ALL), or only the chosen one (green TRACK). Everything in the tray with the glowing edge follows it: LENGTH, DOUBLE, COPY BAR, PASTE BAR, CLEAR BAR, CLEAR LOCKS, CLEAR TRACK, SPEED and SWING. A new Steg starts with TRACK, and projects keep the setting they were saved with. With TRACK, every drum has its own length. With ALL, all drums have the same: when you switch to ALL, it is the longest one. If you only look, the own lengths are back with TRACK. What you do with ALL stays: a length you set or double is then the length of all drums, and a drum gets longer if you paste a bar or set a step behind its end.
-- **LENGTH** shows the number of steps. Tap it, then turn the main encoder: one step for each click, whole bars if you turn fast. Or tap it and hit a pad while the word LENGTH is lit: that pad is the last step (choose a bar first, if needed). Once you turn, or tap LENGTH again, the pads set steps as usual. To choose drums with the encoder again, tap a drum. The length of each drum stands in the list at the left.
+- **LENGTH** shows the number of steps. Tap it, then turn the main encoder: one step for each click, whole bars if you turn fast. Or tap it and hit a pad while the word LENGTH is lit: that pad is the last step (choose a bar first, if needed). Once you turn, or tap LENGTH again, the pads set steps as usual. Or double tap it: the bar keys become a number pad, for up to four digits (1 to 2048 steps). OK sets the length, DEL takes back a digit, and another double tap leaves it as it was. To choose drums with the encoder again, tap a drum. The length of each drum stands in the list at the left.
 - Pads behind the last step are dark red and do nothing, so the length can't change by accident. To make the pattern longer, use LENGTH or DOUBLE.
 - **DOUBLE:** makes the pattern twice as long and copies the steps with everything in them into the new half, up to 128 bars. With TRACK, only for the chosen drum.
 - **SETUP > Restart:** with own lengths, all drums start again together after 1 to 32 bars. OFF lets them drift.
@@ -37,7 +37,7 @@ Every key on the screen looks pushed in for a moment when you tap it.
 
 LIVE on TRACKS opens the page. You play the beat on the pads, and Steg writes the steps.
 
-- Choose a drum on the left and switch **LIVE** on. Steg runs, even if the MPC stands still. If you press PLAY, it goes on together with the MPC from there. STOP on the MPC switches LIVE off.
+- Choose a drum on the left and switch **LIVE** on. Steg runs, even if the MPC stands still. If you press PLAY, it goes on together with the MPC from there. STOP on the MPC switches LIVE off. FOLLOW goes on by itself, so the bars and pads show where Steg is. When LIVE ends, FOLLOW is as it was before.
 - **Any pad** plays the chosen drum and sets a step where Steg is at that moment, as hard as you hit it, or at full velocity with FULL VEL. All bars of the drum are filled, one round after the other. Drums that you muted stay silent in the beat, but you hear the pad.
 - **METRONOME** clicks on every beat, higher at the start of a bar. Q-Link 3 is its volume. It goes to Steg's output, so turn it off before you resample.
 - **QUANTIZE** (also Q-Link 2) pulls each hit to the nearest place on the grid. OFF keeps it where you played it, up to 1 % of a step.
@@ -215,6 +215,45 @@ Pad colours: amber = step, magenta = step with a lock, green = held, white = pla
 - Cutoff, Reso, Volume, Pan, Tune, the sends, Drive, Bits and Sample Rate move while the drum sounds. All others, also Micro Timing, Probability and Velocity, take the LFO's value at the moment the step starts.
 - **An LFO can move another LFO:** turn Drum / LFO past drum 16 to LFO 1 to 8. Parameter then offers Speed (at 100 % between a quarter of the speed and 4 times), Depth (from nothing to twice as much), Phase, Shape and Offset. Depth and Offset change all that the other LFO moves. Two LFOs can also move each other.
 - Several connections can move the same parameter. They add up. A locked step is moved around its locked value.
+
+## Automation (AUTO page)
+
+A curve moves a knob for you, over the whole pattern or the whole song. Open the page with **AUTO** on the LFO page, or press the LFO button once more. LFO brings you back.
+
+![The AUTO page while it records](screenshots/auto.png)
+
+**Record a curve**
+
+1. Tap **ADD**, choose a drum and a parameter, then **BACK**. Or tap **LEARN** and turn the knob you mean, on any page.
+2. Tap **REC**. If the MPC stands still, Steg counts four beats and plays by itself. If the MPC is playing, the recording waits for the next start of the pattern. With **COUNT-IN** off it begins at once and goes round exactly once.
+3. Turn **Q-Link 1**, or the knob itself on its own page. Until you touch it, the old curve stays.
+4. After one pass over the whole length, the recording ends by itself, also with 130 steps or 128 bars. The last position of the knob never runs over the beginning. **UNDO** takes back the whole take.
+
+With **ONE PASS** off (ROUND AND ROUND), the recording goes on until you tap STOP REC, and writes only while you move the knob.
+
+**Draw a curve**
+
+- **Q-Links 1 to 16** are the 16 steps of the bar with the green line. **<** and **>** choose the bar.
+- **A finger** on the curve moves the part under it up and down. Tap the field between < and > to see only this bar: then each part is one step.
+- **SMOOTH** rounds the curve off. **COPY BAR** and **PASTE BAR** take the shape of a bar to another one, also to another curve.
+
+**The list**
+
+- Tap a curve to choose it; the main encoder moves through the list. The light at its left switches it off and on.
+- **CLEAR CURVE** empties the curve and keeps the parameter. **REMOVE** takes it out of the list.
+- **PATTERN** shows the curves of the pattern. They are saved with it, like the groove, and are the same wherever the pattern plays. **SONG** shows the curves of the song: they belong to a place in the song and win there over the pattern's.
+
+**Good to know**
+
+- Up to 16 curves for each pattern, and 16 for the song (over its first 512 bars).
+- A curve sets the value itself. Where nothing is drawn, your knob counts. The knobs on the pages don't move along.
+- A lock wins on its step: pink marks below the curve show these steps. LFOs move around the curve's value.
+- A drum's curve is as long as the drum's own length and follows its own speed. All others are as long as the longest drum.
+- Values move four times per step, with a straight line between them. Large jumps stay jumps.
+- **DOUBLE** on TRACKS copies the curves too. CLEAR TRACK removes those of the drum, CLEAR ALL all of the pattern's. Loading a beat keeps them.
+- LIVE and REC on AUTO don't run at the same time: starting one ends the other. STOP on the MPC ends the recording.
+
+![Choosing a parameter](screenshots/auto-add.png)
 
 ## Recording with a count-in
 

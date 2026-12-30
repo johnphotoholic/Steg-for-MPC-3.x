@@ -212,8 +212,8 @@ def lcd(name, rows, ink, light, pale):
 
 lcd("songlight.png", [".. .### .##. #...# .###", "## #... #..# ##..# #...", "## .##. #..# #.#.# #.##", ".. ...# #..# #..## #..#", ".. ###. .##. #...# .###"], (112, 255, 190), (40, 230, 140), (90, 255, 180))
 lcd("livelight.png", [".. #... ### #...# ####", "## #... .#. #...# #...", "## #... .#. #...# ###.", ".. #... .#. .#.#. #...", ".. #### ### ..#.. ####"], (255, 104, 84), (255, 60, 40), (90, 255, 180))
-tracks.append({"image": "songlight.png", "param": "Song Light", "frames": 3, "x": 1165, "y": 161, "w": 80, "h": 23})
-tracks.append({"image": "livelight.png", "param": "Live Light", "frames": 3, "x": 836, "y": 161, "w": 80, "h": 23})
+tracks.append({"image": "songlight.png", "param": "Song Light", "frames": 3, "x": 1165, "y": 185, "w": 80, "h": 23})
+tracks.append({"image": "livelight.png", "param": "Live Light", "frames": 3, "x": 836, "y": 185, "w": 80, "h": 23})
 # ... and the bars of the chosen drum: behind its end, inside without steps, with steps, playing, shown
 BAR_H = 111   # two rows of bars, below them the keys UNDO, REDO, CLEAR ALL in the same columns
 strip("bar.png", [key(80, BAR_H, cap=(27, 27, 29)), key(80, BAR_H, light=DIM, cap=(22, 52, 42)), key(80, BAR_H, light=ON, glow=True, cap=(24, 82, 62)),
@@ -333,6 +333,15 @@ for image, x, w in (("small_less", 820, 54), ("speed", 880, 93), ("small_more", 
     put(image, x, 296, w, 68)
 for i, (image, param, frames) in enumerate((("alltrack", "Own Length", 2), ("length", "Set Length", 2), ("double", None, 1), ("copy", None, 1), ("paste", None, 1), ("clear", "Sure", 5), ("clearlocks", "Sure", 5), ("clearall", "Clear Look", 3))):
     put(image, EIGHT[i], 372, 90, 72, param, frames)
+# The keypad for LENGTH lies over the bars and their arrows, on the same keys. It comes last, so that it covers them
+im = Image.new("RGBA", (346, 314), CLEAR)
+im.paste((14, 14, 15, 255), (0, 0), rounded(im.size, (0, 0, 345, 313), 12))
+for i, text in enumerate("12345678"):
+    im.alpha_composite(key(80, 111, text, 38, cap=(52, 54, 58)), (4 + 86 * (i % 4), 4 + 117 * (i // 4)))
+for i, (text, more) in enumerate((("9", dict(size=38, cap=(52, 54, 58))), ("0", dict(size=38, cap=(52, 54, 58))), ("DEL", dict(size=KEYTEXT)), ("OK", dict(size=28, **GREEN)))):
+    im.alpha_composite(key(80, 72, text, **more), (4 + 86 * i, 238))
+strip("keypad.png", [Image.new("RGBA", im.size, CLEAR), im])
+put("keypad", 462, 50, 346, 314, "Length Keys", 2)
 put("mix", SIX[0], 462, 262, 72, "Mix", 3)
 put("follow", SIX[2], 462, 128, 72, "Follow", 2)
 put("fullvel", SIX[3], 462, 128, 72, "Full Velocity", 2)
@@ -643,12 +652,142 @@ for i in range(8):
 strip("mod_row.png", [Image.new("RGBA", (918, 54), CLEAR), key(918, 54), key(918, 54, cap=LIT)])
 for i in range(5):
     lfos.append({"image": "mod_row.png", "param": "Mod State %d" % (i + 1), "frames": 3, "x": 341, "y": 111 + 57 * i, "w": 918, "h": 54})
-strip("mod_add.png", [key(330, 58, "ADD CONNECTION", 24, **GREEN)])   # as CREATE PATTERN
-button("mod_remove.png", 230, 58, "REMOVE", 24)
-button("mod_back.png", 175, 58, "<", 28)
-button("mod_on.png", 180, 58, ">", 28)
-for name, x, w in (("add", 335, 330), ("remove", 670, 230), ("back", 905, 175), ("on", 1085, 180)):
+strip("mod_add.png", [key(258, 58, "ADD CONNECTION", 21, **GREEN)])   # as CREATE PATTERN
+button("mod_remove.png", 170, 58, "REMOVE", 21)
+button("mod_back.png", 112, 58, "<", 28)
+button("mod_on.png", 112, 58, ">", 28)
+button("mod_auto.png", 246, 58, "AUTO", 25, ink=ORANGE + (255,), lit=True)
+for name, x, w in (("add", 335, 258), ("remove", 601, 170), ("back", 779, 112), ("on", 899, 112), ("auto", 1019, 246)):
     lfos.append({"image": "mod_%s.png" % name, "x": x, "y": 410, "w": w, "h": 58})
+
+
+# AUTO: the curves at the left, the chosen one at the right over its whole length, below it what can be done with it; and ADD, where a parameter is chosen
+AX, AY, AW, AH = 396, 92, 864, 280   # where the curve is; the same in make_skin.py
+panel("panel_auto.png", [(8, 4, 364, 378), (8, 390, 268, 62), (384, 4, 884, 40), (384, 50, 884, 340)])
+im = Image.open(os.path.join(ASSETS, "panel_auto.png"))
+d = ImageDraw.Draw(im)
+for i in range(33):
+    x = AX + i * AW // 32
+    d.line((x, AY - (8 if i % 4 == 0 else 0), x, AY + AH), fill=(64, 70, 68, 255) if i % 4 == 0 else (30, 34, 33, 255), width=1)
+for i in range(5):
+    d.line((AX, AY + i * AH // 4, AX + AW, AY + i * AH // 4), fill=(40, 45, 44, 255), width=1)
+im.save(os.path.join(ASSETS, "panel_auto.png"))
+HEIGHTS = 57   # kAuHeights in the source; 57 x 280 px stay under the 16384 px that a strip may have
+def column(w, h, n, of, line):   # one column of a curve: a line at its height, and its light below
+    im = Image.new("RGBA", (w, h), CLEAR)
+    if n:
+        y = round((h - line) * (1 - (n - 1) / (of - 2)))
+        below = h - y - line
+        if below > 0:
+            ramp = Image.linear_gradient("L").resize((w, h)).point(lambda v: 92 - v * 66 // 255)
+            im.paste(Image.merge("RGBA", (Image.new("L", (w, h), 52), Image.new("L", (w, h), 190), Image.new("L", (w, h), 136), ramp)).crop((0, 0, w, below)), (0, y + line))
+        ImageDraw.Draw(im).rectangle((0, y, w - 1, y + line - 1), fill=ON + (255,))
+    return im
+strip("au_col.png", [column(6, AH, n, HEIGHTS, 5) for n in range(HEIGHTS)])
+strip("au_mini.png", [column(8, 40, n, 17, 2) for n in range(17)])
+for name, h, colour in (("au_lock.png", 12, (236, 74, 200)), ("au_band.png", 5, ON)):   # 8 columns: where a step has a lock of its own; which bar the Q-Links turn
+    im = Image.new("RGBA", (48, h * 256), CLEAR)
+    d = ImageDraw.Draw(im)
+    for n in range(256):
+        for c in range(8):
+            if n & 128 >> c:
+                d.rectangle((6 * c, n * h, 6 * c + 5, n * h + h - 1), fill=colour + (255,))
+    im.save(os.path.join(ASSETS, name))
+frames, wash = [Image.new("RGBA", (96, AH + 8), CLEAR)], [Image.new("RGBA", (96, AH), CLEAR)]
+for n in range(32):   # the playhead, and the part that has just been recorded
+    im = Image.new("RGBA", (96, AH + 8), CLEAR)
+    d = ImageDraw.Draw(im)
+    for r, a in ((4, 26), (3, 46), (2, 80)):
+        d.rectangle((3 * n + 1 - r, 0, 3 * n + 1 + r, AH + 8), fill=(255, 255, 255, a))
+    d.rectangle((3 * n, 0, 3 * n + 1, AH + 8), fill=(255, 255, 255, 255))
+    frames.append(im)
+    im = Image.new("RGBA", (96, AH), CLEAR)
+    ImageDraw.Draw(im).rectangle((0, 0, 3 * n + 2, AH), fill=(255, 62, 48, 62))
+    wash.append(im)
+strip("au_play.png", frames)
+strip("au_wash.png", wash)
+strip("au_clear.png", [Image.new("RGBA", (54, 288), CLEAR)] * 2)   # nothing to see: here the finger draws
+def counts(n):   # the count-in, large
+    im = Image.new("RGBA", (372 * 2, 256 * 2), CLEAR)
+    if n:
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle((3, 3, 740, 508), 44, fill=(10, 11, 12, 236), outline=(255, 84, 70, 255), width=6)
+        d.text((372, 66), "COUNT-IN" if n < 5 else "WAITS FOR THE START", font=ImageFont.truetype(FONT, 44), fill=(255, 84, 70, 255), anchor="mm")
+        if n < 5:
+            d.text((372, 248), str(n), font=ImageFont.truetype(FONT, 300), fill=(236, 236, 238, 255), anchor="mm")
+        else:
+            d.ellipse((322, 200, 422, 300), fill=(255, 84, 70, 255))
+        d.text((372, 456), "Then turn Q-Link 1", font=ImageFont.truetype(FONT, 40), fill=(210, 210, 214, 255), anchor="mm")
+    return im.resize((372, 256), Image.LANCZOS)
+strip("au_big.png", [counts(n) for n in range(6)])
+strip("au_row.png", [Image.new("RGBA", (352, 62), CLEAR), key(352, 62), key(352, 62, cap=LIT, frame=(84, 232, 172)), key(352, 62)])
+strip("au_on.png", [Image.new("RGBA", (44, 44), CLEAR), key(44, 44, light=(60, 62, 64), at=(22, 21)), key(44, 44, light=ON, glow=True, at=(22, 21))])
+GLOW = dict(ink=ON + (255,), lit=True)
+autos = []
+def auto(image, x, y, w, h, param=None, frames=1, to=None):
+    (autos if to is None else to).append({"image": image, "x": x, "y": y, "w": w, "h": h, **({"param": param, "frames": frames} if param else {})})
+for i in range(5):
+    y = 48 + 66 * i
+    auto("au_row.png", 14, y, 352, 62, "Auto Row State %d" % (i + 1), 4)
+    auto("au_on.png", 22, y + 8, 44, 44, "Auto Row On %d" % (i + 1), 3)
+    for c in range(14):
+        auto("au_mini.png", 246 + 8 * c, y + 10, 8, 40, "Auto Mini %d" % (14 * i + c + 1), 17)
+for i in range(9):
+    auto("au_wash.png", AX + 96 * i, AY, 96, AH, "Auto Wash %d" % (i + 1), 33)
+for i in range(144):
+    auto("au_col.png", AX + 6 * i, AY, 6, AH, "Auto Column %d" % (i + 1), HEIGHTS)
+for i in range(18):
+    auto("au_lock.png", AX + 48 * i, AY + AH - 12, 48, 12, "Auto Lock %d" % (i + 1), 256)
+    auto("au_band.png", AX + 48 * i, AY - 8, 48, 5, "Auto Band %d" % (i + 1), 256)
+for i in range(9):
+    auto("au_play.png", AX + 96 * i, AY - 8, 96, AH + 8, "Auto Play %d" % (i + 1), 33)
+auto("au_big.png", 642, 104, 372, 256, "Auto Counts", 6)
+button("au_lfo.png", 88, 62, "LFO", 21)
+button("au_add.png", 178, 72, "ADD", 25, **GREEN)
+strip("au_learn.png", [key(178, 72, "LEARN", 21), key(178, 72, "LEARN", 21, ink=ORANGE + (255,), lit=True)])
+button("au_clearcurve.png", 178, 72, "CLEAR\nCURVE", 18)
+button("au_remove.png", 178, 72, "REMOVE", 20)
+for image, x, y, w, h, more in (("au_lfo.png", 284, 390, 88, 62, ()), ("au_add.png", 8, 462, 178, 72, ()), ("au_learn.png", 194, 462, 178, 72, ("Auto Learn", 2)), ("au_clearcurve.png", 8, 544, 178, 72, ()), ("au_remove.png", 194, 544, 178, 72, ())):
+    auto(image, x, y, w, h, *more)
+strip("au_pattern.png", [key(212, 62, "PATTERN", 20, **GLOW), key(212, 62, "PATTERN", 20)])
+strip("au_song.png", [key(212, 62, "SONG", 20), key(212, 62, "SONG", 20, **GLOW)])
+button("au_prev.png", 104, 62, "<", 27)
+button("au_next.png", 104, 62, ">", 27)
+frames = []
+for on in (False, True):   # tapped, it shows this bar alone
+    im = key(220, 62).resize((220 * K4, 62 * K4), Image.LANCZOS)
+    im.paste((7, 7, 8, 255), (0, 0), rounded(im.size, (5 * K4, 5 * K4, 215 * K4, 55 * K4), 7 * K4))
+    ImageDraw.Draw(im).text((110 * K4, 18 * K4), "ZOOM: TAP AGAIN FOR ALL" if on else "Q-LINKS TURN   (TAP: ZOOM)", font=ImageFont.truetype(FONT, 14 * K4), fill=(ON if on else (150, 150, 154)) + (255,), anchor="mm")
+    frames.append(im.resize((220, 62), Image.LANCZOS))
+strip("au_where.png", frames)
+strip("au_rec.png", [key(212, 72, "REC", 25, ink=RED + (255,), lit=True), key(212, 72, "STOP REC", 23, **RED_CAP), key(212, 72, "STOP REC", 23, **RED_CAP)])
+strip("au_countin.png", [key(212, 72, "COUNT-IN\nOFF", 18), key(212, 72, "COUNT-IN\n4 BEATS", 18, **GLOW)])
+strip("au_pass.png", [key(216, 72, "ROUND AND\nROUND", 18), key(216, 72, "ONE PASS", 20, **GLOW)])
+button("au_smooth.png", 216, 72, "SMOOTH", 20)
+button("au_copy.png", 216, 72, "COPY BAR", 20)
+button("au_paste.png", 216, 72, "PASTE BAR", 20)
+for name in ("undo", "redo"):
+    strip("au_%s.png" % name, [key(212, 72, name.upper(), 20, ink=(84, 84, 86, 255)), key(212, 72, name.upper(), 20)])
+for image, x, y, w, h, *more in (("au_pattern.png", 384, 399, 212, 62, "Auto Scope", 2), ("au_song.png", 604, 399, 212, 62, "Auto Scope", 2), ("au_prev.png", 828, 399, 104, 62), ("au_where.png", 938, 399, 220, 62, "Auto Zoom", 2), ("au_next.png", 1164, 399, 104, 62),
+                                 ("au_rec.png", 384, 470, 212, 72, "Auto Record State", 3), ("au_countin.png", 604, 470, 212, 72, "Auto Count-In", 2), ("au_pass.png", 828, 470, 216, 72, "Auto One Pass", 2), ("au_smooth.png", 1052, 470, 216, 72),
+                                 ("au_undo.png", 384, 548, 212, 72, "Undo State", 2), ("au_redo.png", 604, 548, 212, 72, "Redo State", 2), ("au_copy.png", 828, 548, 216, 72), ("au_paste.png", 1052, 548, 216, 72)):
+    auto(image, x, y, w, h, *more)
+panel("panel_add.png", [(8, 6, 1060, 44)])
+adds = []
+button("au_done.png", 190, 50, "BACK", 21)
+auto("au_done.png", 1078, 4, 190, 50, to=adds)
+for i, name in enumerate(("DRUM", "DRUM MIXER", "PUNCH", "COMP / LIMIT", "LFO", "GROOVE, VOLUME")):
+    strip("au_kind%d.png" % i, [key(204, 62, name, 19), key(204, 62, name, 19, **GREEN)])
+    auto("au_kind%d.png" % i, 8 + 212 * i, 62, 204, 62, "Auto Kind State %d" % (i + 1), 2, adds)
+for i in range(16):   # the drums, eight and eight
+    x, y = 8 + 152 * (i // 8), 134 + 61 * (i % 8)
+    button("au_drum%d.png" % i, 146, 57, str(i + 1), 18, ink=(150, 150, 154, 255), tx=22)
+    strip("au_drum_on%d.png" % i, [key(146, 57, str(i + 1), 18, tx=22, cap=LIT, ink=(255, 255, 255, 255), frame=(84, 232, 172))])
+    auto("au_drum%d.png" % i, x, y, 146, 57, to=adds)
+    adds.append({"image": "au_drum_on%d.png" % i, "x": x, "y": y, "w": 146, "h": 57, "visibleWhen": {"param": "Track", "choice": "T%d" % (i + 1)}})
+strip("au_pick.png", [Image.new("RGBA", (232, 64), CLEAR), key(232, 64), key(232, 64, cap=(22, 52, 42), light=ON, glow=True, at=(16, 31)), key(232, 64, cap=LIT, frame=(84, 232, 172))])
+for i in range(28):
+    auto("au_pick.png", 322 + 238 * (i % 4), 134 + 69 * (i // 4), 232, 64, "Auto Pick State %d" % (i + 1), 4, adds)
 
 
 # BEATS: the styles, the beats of the chosen style, and what to do with one
@@ -862,6 +1001,8 @@ ui = {"kit": {"accent": "ff3fcf98"}, "qlinkGroups": "rows", "pages": [
     {"name": "M GROUPS", "background": "panel_groups.png", "controls": [], "art": groups},
     # one knob, so that the SDK makes this kind; make_skin.py takes it away and adds its own
     {"name": "LFO", "background": "panel_lfo.png", "controls": knobs(("Depth", K)), "art": lfos},
+    {"name": "AUTO", "background": "panel_auto.png", "controls": [], "art": autos},
+    {"name": "ADD", "background": "panel_add.png", "controls": [], "art": adds},
     # make_skin.py moves these controls into the four fields of the page
     {"name": "SETUP", "background": "panel_setup.png", "controls": knobs(("Master", K), ("Restart", K), ("Count-In", W), NONE, NONE, ("Pad Lights", W), NONE, ("MIDI Out", W)),
      "art": [{"image": "midionly.png", "param": "MIDI Only", "frames": 2, "x": 974, "y": 372, "w": 246, "h": 54}, {"image": "classic.png", "param": "Classic Pads", "frames": 2, "x": 974, "y": 430, "w": 246, "h": 54},

@@ -1,5 +1,23 @@
 # Changes
 
+## 1.2.2 (December 2026)
+
+1.2.1 was not published, its changes are listed below.
+
+- **AUTO: automation.** A new page under LFO. Choose a knob, tap REC, and Steg counts in, plays the whole length once and writes down how you turn it. Then it stops by itself, so the beginning is not overwritten. Or draw the curve with the Q-Links or a finger.
+- Up to 16 curves for a pattern and 16 for the song: every setting of a drum that can be locked, its swing and groove depth, its fader and PUNCH level, PUNCH, the compressor, the limiter, the LFOs and the master volume.
+- Curves of a pattern are saved with it. Curves of the song belong to a place in the song, and win there. A lock wins on its step.
+- **LEARN:** turn a knob anywhere in Steg, and it gets a curve.
+
+## 1.2.1 (December 2026)
+
+- **LENGTH takes a number:** double tap LENGTH, and the bar keys become a number pad. Type up to four digits (1 to 2048 steps) and tap OK. Before, only one digit was possible.
+- **LIVE switches FOLLOW on**, so the bars and the pads show where Steg is. When LIVE ends, FOLLOW is as it was before.
+- **NOTE REPEAT with swing or a groove** sounds the same while you hold the pad as when it plays again.
+- **STOP on the MPC ends LIVE**, also when only Steg was running.
+- The lights LIVE and SONG are inside the heart monitor again.
+- Messages that were cut off are shorter now, for example on RENAME.
+
 ## 1.2.0 (December 2026)
 
 1.1.3 to 1.1.9 were not published. Everything here is new since 1.1.2.

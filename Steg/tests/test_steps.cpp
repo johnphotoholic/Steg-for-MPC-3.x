@@ -1,3 +1,4 @@
+#include <random>
 // Behaviour tests for Steg, without an MPC. Build and run from the SDK folder:
 //   g++ -std=c++17 -Iframework -I"plugins/Steg/src" "plugins/Steg/tests/test_steps.cpp" -pthread -lz -o /tmp/t && ulimit -s 262144 && /tmp/t   (many plugins on the stack)
 #define STEG_TEST
@@ -124,7 +125,7 @@ static void midiTests()
                 g.p.set(P::kClassic, (float)c); g.playing = false; g.run(); nap(20); *count = 0; g.ppq = 0; g.playing = true; g.run({}, 60); nap(30);
                 std::vector<int> got; for (int i = 0; i < *count; ++i) if (log[i].type == 6 && log[i].channel == 9) got.push_back(log[i].note);
                 CHECK(got.size() == 16); for (size_t t = 0; t < got.size(); ++t) CHECK(got[t] == (c ? classic[t] : 36 + (int)t));
-                CHECK(words(g.p, P::kMidiInfo, 0).find(c ? "CLASSIC PADS" : "NOTES 36-51") != std::string::npos);
+                CHECK(words(g.p, P::kMidiInfo, 0).find(c ? "CLASSIC" : "36-51") != std::string::npos);
             }
             // the SONG in the heart monitor is on only while the song plays
             CHECK(g.p.getInt(P::kSongLight) == 0); std::unique_ptr<P::Pattern> x(g.p.patternFromTracks()); g.p.putPattern(0, x.release()); g.p.part_[0] = P::packPart({0, 1, 0}); g.p.partCount_ = 1; g.p.set(P::kSongOn, 1); g.playing = false; g.run(); g.ppq = 0; g.playing = true;
@@ -222,7 +223,7 @@ static void songTests()
         auto create = [&](Rig& g) { const int n = g.p.patternCount(); g.p.note_ = P::nNone; nap(2); words(g.p, P::kInfo, 0) /* on TRACKS */; g.p.set(P::kNewPattern, 1); const bool ok = until([&] { g.run(); return !g.p.getBool(P::kNewPattern) && (g.p.patternCount() == n + 1 || g.p.note_ != P::nNone); }); g.run(); return ok; };
         auto sure = [&](Rig& g, int p) { g.p.set(p, 1); until([&] { g.run(); return !g.p.getBool(p); }); nap(450); g.p.set(p, 1); until([&] { g.run(); return !g.p.getBool(p) && g.p.dropped_ == 0 && g.p.toEdit_ == 0; }); g.run(); };
         auto bars = [](Rig& g, double from, int n) { g.playing = false; g.run({}, 60); g.ppq = from * 4; g.playing = true; std::vector<int> hits; for (int b = 0; b < n; ++b) { g.rec.clear(); while (g.ppq < (from + b + 1) * 4 - 0.01) g.run(); hits.push_back(g.hits()); } g.playing = false; g.run({}, 60); return hits; };
-        Rig g; click(g, 0); click(g, 1); g.p.prepare(44100, 128); CHECK(create(g)); CHECK(g.p.patternCount() == 0 && words(g.p, P::kInfo, 0) == "NO STEPS YET"); CHECK(words(g.p, P::kSongText, 0) == "FIRST TAP CREATE PATTERN ON TRACKS"); nap(2); words(g.p, P::kInfo, 0);
+        Rig g; click(g, 0); click(g, 1); g.p.prepare(44100, 128); CHECK(create(g)); CHECK(g.p.patternCount() == 0 && words(g.p, P::kInfo, 0) == "NO STEPS YET"); CHECK(words(g.p, P::kSongText, 0) == "CREATE A PATTERN ON TRACKS"); nap(2); words(g.p, P::kInfo, 0);
         g.press(0, 100); g.release(0); g.press(4, 100); g.release(4); create(g); CHECK(g.p.patternCount() == 1 && g.p.patSel_ == 0 && words(g.p, P::kInfo, 0) == "PATTERN 1 CREATED");
         g.p.set(P::kTrackTap1 + 1, 1); g.run(); g.press(8, 100); g.p.set(P::kTune, 7); g.run(); g.release(8); g.p.setLength(32); create(g); CHECK(g.p.patternCount() == 2 && g.p.patSel_ == 1);   // pattern 2: two bars, 3 hits in its first
         CHECK(words(g.p, P::kPatText1, 0) == "PATTERN 1" && words(g.p, P::kPatInfo1, 0) == "1 BAR" && words(g.p, P::kPatInfo1 + 1, 0) == "2 BARS" && words(g.p, P::kPatText1 + 2, 0) == " ");
@@ -239,7 +240,7 @@ static void songTests()
         tap(g, P::kPartUp); CHECK(g.p.partSel_ == 0 && (bars(g, 0, 4) == std::vector<int>{1, 0, 2, 1})); tap(g, P::kPartUp); tap(g, P::kPartDown); CHECK(g.p.partSel_ == 1);
         // TRACKS is free: clearing it does not touch the song. While the song plays, TRACKS shows no running light but says so
         g.p.set(P::kClearAll, 1); g.run(); g.run({}, 200); g.p.set(P::kClearAll, 1); g.run(); CHECK((bars(g, 0, 3) == std::vector<int>{2, 1, 0}));
-        g.p.note_ = P::nNone; g.ppq = 0; g.playing = true; g.run({}, 100); CHECK(g.p.getInt(P::kPlayhead) == 0 && words(g.p, P::kInfo, 0) == "SONG PLAYS: PART 1 OF 2" && words(g.p, P::kSongText, 0) == "PART 1 OF 2    BAR 1 OF 1"); g.playing = false; g.run(); CHECK(words(g.p, P::kInfo, 0).find("SONG") == std::string::npos);
+        g.p.note_ = P::nNone; g.ppq = 0; g.playing = true; g.run({}, 100); CHECK(g.p.getInt(P::kPlayhead) == 0 && words(g.p, P::kInfo, 0) == "SONG PLAYS: PART 1 OF 2" && words(g.p, P::kSongText, 0) == "PART 1 OF 2  BAR 1 OF 1"); g.playing = false; g.run(); CHECK(words(g.p, P::kInfo, 0).find("SONG") == std::string::npos);
         // EDIT asks, then brings the pattern back with its locks and its length
         tap(g, P::kPatRow1 + 1); g.p.set(P::kPatEdit, 1); until([&] { g.run(); return g.p.getInt(P::kAsk) == 1; }); g.run(); CHECK(!g.p.step(1, 0, 8).on); nap(450); g.p.set(P::kPatEdit, 1); until([&] { g.run(); return g.p.step(1, 0, 8).on == 1; }); CHECK(g.p.step(0, 0, 4).on && g.p.step(1, 0, 8).locks == 1u << P::lTune && g.p.lengthOf(0) == 32 && g.p.getInt(P::kAsk) == 0);
         // the pads on the SONG page are the mutes, on the other pages they are steps
@@ -267,7 +268,7 @@ static void songTests()
         auto stop = [](Rig& g, double at = 0) { g.playing = false; g.run({}, 60); g.ppq = at * 4; };
         using V = std::vector<int>;
         { Rig g; make(g, {1, 1, 1, 1}); CHECK((next(g, 6) == V{1, 2, 3, 4, 1, 2})); stop(g); tap(g, P::kPartLoop1 + 1); CHECK(g.p.partSel_ == 0 && words(g.p, P::kSongText, 0) == "4 PARTS    LOOP: 1 BAR"); CHECK((next(g, 3) == V{2, 2, 2}));   // one
-          stop(g); tap(g, P::kPartLoop1 + 2); tap(g, P::kPartLoop1 + 3); CHECK((next(g, 5) == V{2, 3, 4, 2, 3})); CHECK(words(g.p, P::kSongText, 0) == "PART 3 OF 4    BAR 1 OF 1    LOOP");   // three in a row
+          stop(g); tap(g, P::kPartLoop1 + 2); tap(g, P::kPartLoop1 + 3); CHECK((next(g, 5) == V{2, 3, 4, 2, 3})); CHECK(words(g.p, P::kSongText, 0) == "PART 3 OF 4  BAR 1 OF 1  LOOP");   // three in a row
           stop(g); tap(g, P::kPartLoop1 + 2); CHECK((next(g, 3) == V{2, 4, 2})); stop(g, 3); CHECK((next(g, 2) == V{4, 2}));                                              // not next to each other; from bar 4 of the MPC's sequence
           stop(g); tap(g, P::kPartLoop1 + 1); tap(g, P::kPartLoop1 + 3); CHECK((next(g, 5) == V{1, 2, 3, 4, 1})); }                                                          // none: the whole song
         { Rig g; make(g, {1, 2, 1, 1}); CHECK((next(g, 2) == V{1, 2})); tap(g, P::kPartLoop1); CHECK((next(g, 3) == V{2, 1, 1}));                                          // switched on while part 2 plays: that one ends first
@@ -1116,7 +1117,7 @@ static void beatsTests()   // the pages BEATS and GROOVE; the beats themselves a
         g.playing = false; look(g, P::kBtText, 100); CHECK(p.oldPatterns_.size() < 4);
     }
     {   // no sounds at all: the usual order, and a word about it
-        Rig g(false); g.p.prepare(44100, 128); until(g, P::kBtText, [&] { return words(g.p, P::kBtText1, 0) != " "; }); g.p.set(P::kBtRow1, 1); look(g, P::kBtText, 60); CHECK(g.p.beat_.load()); CHECK(words(g.p, P::kBtMissing, 0).find("NO SOUNDS YET") == 0); g.p.set(P::kBtLoad, 1); look(g, P::kBtText, 80); CHECK(g.p.step(0, 0, 0).on);
+        Rig g(false); g.p.prepare(44100, 128); until(g, P::kBtText, [&] { return words(g.p, P::kBtText1, 0) != " "; }); g.p.set(P::kBtRow1, 1); look(g, P::kBtText, 60); CHECK(g.p.beat_.load()); CHECK(words(g.p, P::kBtMissing, 0).find("NO SOUNDS") == 0); g.p.set(P::kBtLoad, 1); look(g, P::kBtText, 80); CHECK(g.p.step(0, 0, 0).on);
     }
     {   // MIDI out: the notes move with the groove, and their velocities too
         struct Log { int64_t due; uint8_t type, channel, note, velocity; };
@@ -1221,6 +1222,42 @@ static void frameTests()   // the keys in the frame of TRACKS: what is done with
     }
 #endif
 }
+static void keypadTests()   // LENGTH tapped twice: the keys of the bars are numbers
+{
+    auto tap = [](Rig& g, int k) { g.p.set(k, 1); g.run(); g.run({}, 3); };
+    auto press = [&](Rig& g, int d) { tap(g, d == 9 ? (int)P::kGroupDown : d == 0 ? (int)P::kKey0 : P::kBarTap1 + d - 1); };
+    auto type = [&](Rig& g, const char* n) { g.p.set(P::kKeypad, 1); g.run(); for (; *n; ++n) press(g, *n - '0'); };
+    for (int own : {1, 0}) for (const char* n : {"7", "24", "128", "2048", "1005", "9999", "390"})
+    {
+        Rig g; g.p.chooseTrack(4); g.p.set(P::kOwnLen, (float)own); g.run(); type(g, n); CHECK(g.p.lengthOf(4) == 16 && g.p.bar_ == 0 && g.p.group_ == 0); CHECK(words(g.p, P::kLenText, 0) == std::string(n) + "_");
+        CHECK(words(g.p, P::kBarText1, 0) == "" && words(g.p, P::kBarInfo, 0) == ""); tap(g, P::kGroupUp);
+        const int want = std::min(std::atoi(n), 2048); CHECK(g.p.lengthOf(4) == want && g.p.lengthOf(5) == (own ? 16 : want) && !g.p.getBool(P::kKeypad)); CHECK(words(g.p, P::kLenText, 0) == std::to_string(want) && words(g.p, P::kBarText1, 0) == "1");
+        CHECK(g.p.group_ == 0); tap(g, P::kGroupUp); CHECK(g.p.group_ == 1);   // the arrows are arrows again
+    }
+    Rig g; auto& p = g.p; type(g, "123"); tap(g, P::kKeyDel); CHECK(words(p, P::kLenText, 0) == "12_"); for (int i = 0; i < 3; ++i) tap(g, P::kKeyDel); CHECK(words(p, P::kLenText, 0) == "_"); tap(g, P::kGroupUp); CHECK(p.lengthOf(0) == 16 && !p.getBool(P::kKeypad));   // nothing typed
+    type(g, "0"); tap(g, P::kGroupUp); CHECK(p.lengthOf(0) == 16);
+    type(g, "12345"); CHECK(words(p, P::kLenText, 0) == "1234_"); p.set(P::kKeypad, 0); g.run(); CHECK(p.lengthOf(0) == 16 && words(p, P::kLenText, 0) == "16");   // a double tap leaves it as it was
+    p.set(P::kLenMode, 1); g.run(); p.set(P::kKeypad, 1); g.run(); CHECK(!p.getBool(P::kLenMode)); g.press(3, 100); g.release(3); CHECK(p.lengthOf(0) == 16 && p.cur(3).on);   // the pads set steps meanwhile
+    p.setNormalised(P::kLenWheel, p.getNormalised(P::kLenWheel) + 1 / 128.0f); g.run({}, 3); CHECK(!p.getBool(P::kKeypad) && p.lengthOf(0) == 17);
+    type(g, "64"); g.run({}, (int)(21 * 44100 / g.block)); CHECK(!p.getBool(P::kKeypad) && p.lengthOf(0) == 17);
+    type(g, "48"); p.set(P::kLive, 1); g.run(); CHECK(!p.getBool(P::kKeypad) && p.lengthOf(0) == 17);
+}
+static void liveEndTests()   // LIVE: FOLLOW goes on by itself, and STOP ends it, also when the MPC stood still
+{
+    auto start = [](Rig& g) { g.p.set(P::kLiveClick, 0); g.p.set(P::kLive, 1); g.run(); };
+    auto stop = [](Rig& g) { g.playing = false; g.p.internalSuspend(); g.p.internalSetSampleRate(44100); g.p.internalSetBlockSize(128); g.p.internalResume(); const float v = g.p.getNormalised(0); g.p.setNormalised(0, v < 0.5f ? 1.0f : 0.0f); g.p.setNormalised(0, v); g.run(); };   // what a trace on a Live II showed
+    { Rig g; g.p.setLength(64); g.p.set(P::kFollow, 0); g.run(); start(g); CHECK(g.p.getBool(P::kFollow)); for (int b = 0; b < 4; ++b) { while (g.p.time_ < b * 16 + 8) g.run(); CHECK(g.p.bar_ == b && g.p.getInt(P::kBar) == b + 1); }
+      g.p.set(P::kFollow, 0); g.run(); g.run({}, 50); CHECK(!g.p.getBool(P::kFollow) && g.p.live_); }   // whoever switches it off, gets it off
+    for (int was : {0, 1}) for (int how = 0; how < 3; ++how)   // afterwards it is as before: LIVE off, STOP with the MPC standing still, STOP with it playing
+    { Rig g; g.p.set(P::kFollow, (float)was); g.playing = how == 2; g.run({}, 20); start(g); g.run({}, 50); CHECK(g.p.getBool(P::kFollow)); if (how == 0) g.p.set(P::kLive, 0); else stop(g); g.run({}, 40); CHECK(!g.p.live_ && g.p.getBool(P::kFollow) == (was != 0)); }
+    { Rig g; g.p.set(P::kFollow, 0); g.run(); start(g); g.p.set(P::kFollow, 0); g.run(); g.p.set(P::kFollow, 1); g.run(); g.p.set(P::kLive, 0); g.run({}, 3); CHECK(g.p.getBool(P::kFollow)); }   // switched by hand meanwhile: it stays so
+    { Rig g; start(g); g.run({}, 100); CHECK(g.p.live_ && g.p.run_ >= 0); stop(g); g.run({}, 40); CHECK(!g.p.live_ && !g.p.getBool(P::kLive) && g.p.run_ < 0); g.run({}, 200); CHECK(g.p.run_ < 0);
+      start(g); g.run({}, 100); CHECK(g.p.live_ && g.p.run_ >= 0); }   // and on again
+    { Rig g; g.playing = true; g.run({}, 50); start(g); g.run({}, 50); g.playing = false; g.run({}, 3); CHECK(!g.p.getBool(P::kLive)); }
+    { Rig g; g.playing = true; g.run({}, 50); start(g); g.run({}, 50); stop(g); g.run({}, 40); CHECK(!g.p.live_); }
+    { Rig g; start(g); g.run({}, 50); stop(g); g.playing = true; g.run({}, 100); CHECK(g.p.live_ && g.p.run_ >= 0); g.playing = false; g.run({}, 3); CHECK(!g.p.getBool(P::kLive)); }   // if PLAY prepared the plugins too, LIVE would stay
+    { Rig g; stop(g); start(g); g.run({}, 100); CHECK(g.p.live_); }
+}
 static void songLightTests()   // the lights in the mute keys on SONG follow the hits
 {
     auto tap = [](Rig& g, int p) { g.p.set(p, 1); g.run(); }; auto until = [](Rig& g, auto f) { for (int i = 0; i < 600 && !f(); ++i) { nap(5); g.run(); } return f(); };
@@ -1253,6 +1290,65 @@ static void hereTests()   // on top of TRACKS, at the right: the groove, and not
     look(0, 600); tap(P::kNewPattern); look(0, 200); look(P::kGrText, 200); tap(P::kGrRow1, P::kGrText); open(); CHECK(right == "NO GROOVE"); tap(P::kNewPattern); look(0, 200); look(P::kGrText, 200); tap(P::kGrRow1 + 1, P::kGrText); CHECK(p.patternCount() == 2);
     p.part_[0] = P::packPart({0, 1}); p.part_[1] = P::packPart({1, 1}); p.partCount_ = 2; p.set(P::kSongOn, 1); g.ppq = 0; g.playing = true; open(); CHECK(still(gr, 4500) && p.playPart_ >= 0); p.set(P::kSongOn, 0); g.playing = false; look(0, 100);
     std::vector<uint8_t> st; p.saveExtraState(st); st.resize(st.size() + 28, 'x'); Rig h; h.p.loadExtraState(st.data(), st.size()); h.run({}, 4); CHECK(h.p.patternCount() == 2 && h.p.partCount_ == 2);   // from the first test builds of 1.2.0, which kept a name there
+}
+// Every QUANTIZE and NOTE REPEAT with every speed of a drum, swing and odd lengths: what comes back a round later is what was heard, where it belongs.
+static void liveDeepTests()
+{
+    auto to = [](Rig& g, double step) { while (g.p.run_ < 0 || g.p.time_ < step) g.run(); };
+    auto start = [](Rig& g) { g.p.set(P::kLiveClick, 0); g.p.set(P::kLive, 1); g.run(); };
+    auto onsets = [](const std::vector<float>& r) { std::vector<double> e; int quiet = 100000; for (int i = 0; i < (int)r.size(); ++i) { if (std::fabs(r[(size_t)i]) > 1e-3f) { if (quiet > 300) e.push_back(i / 5512.5); quiet = 0; } else ++quiet; } return e; };   // in sixteenths at 120 BPM
+    const int ticks[7] = {0, 96, 48, 24, 12, 32, 16}; int bad = 0, all = 0; uint32_t rnd = 12345; auto random = [&] { rnd = rnd * 1664525u + 1013904223u; return (rnd >> 8) / 16777216.0; };
+    for (int grid = 0; grid < 7; ++grid) for (int speed = 0; speed < 8; ++speed) for (int swing : {50, 62}) for (int len : {16, 12, 24}) for (int nth = 0; nth < 2; ++nth)
+    {
+        Rig g; click(g); g.block = nth ? 256 : 64; const double size = P::ticksOf(speed) / 24.0, round = len * size; g.p.set(P::kOwnLen, 1); g.p.set(P::kSpeed, speed); g.p.set(P::kSwing, swing); g.p.setLength(len); g.run(); g.p.set(P::kLiveGrid, grid); start(g);
+        // jump over whole rounds with slow drums is not needed: the hit falls into the first bar
+        const double when = 1 + random() * std::min(12.0, round - 2.0 * size); to(g, when); const int off = (int)(random() * g.block); const double hit = g.p.time_ + off / 5512.5;
+        g.run({mpc::MidiEvent::noteOn(0, 50, 100, off)}); g.run({mpc::MidiEvent::noteOff(0, 50)}); int steps = 0; for (int i = 0; i < len; ++i) steps += g.p.step(0, 0, i).on;
+        const double q = ticks[grid] / 24.0; double want = grid ? std::floor(hit / q + 0.5) * q : hit; const long long k = (long long)std::floor(want / size + 1e-6);
+        if (std::fabs(want - k * size) < 1e-6 && grid && P::place(k * P::ticksOf(speed), len, 0, P::ticksOf(speed)).off) want += (swing - 50) * 0.02 * size;
+        const double from = std::max(g.p.time_, want + round - 0.6 * size); to(g, from); g.rec.clear(); const double t0 = g.p.time_; to(g, want + round + 0.45 * size); const auto e = onsets(g.rec); ++all;
+        // with an odd length, the off-beats of swing change from round to round: there it only has to come back once
+        const double gap = grid ? 0.02 + (swing - 50) * 0.01 * size : 0.03 + (swing - 50) * 0.01 * size;   // Micro Timing goes half a step both ways: before a swung step it can't reach all
+        const bool odd = len % 2; const bool ok = steps == 1 && e.size() == 1 && (odd || std::fabs(t0 + e[0] - want - round) < (std::fabs(want / size - std::floor(want / size + 0.01) - 0.5) < 0.499 ? gap : 0.02)); if (!ok && ++bad < 25) std::printf("grid %d speed %d swing %d len %d: hit %.3f want %.3f, %d steps, %zu heard at %.3f\n", grid, speed, swing, len, hit, want, steps, e.size(), e.empty() ? -1.0 : t0 + e[0] - round);
+    }
+    std::printf("QUANTIZE: %d of %d wrong\n", bad, all); CHECK(bad == 0);
+    bad = all = 0;
+    for (int rep = 1; rep < 7; ++rep) for (int speed = 1; speed < 8; ++speed) for (int swing : {50, 62}) for (int len : {16, 12}) for (int nth = 0; nth < 2; ++nth)
+    {
+        Rig g; click(g); g.p.set(P::kOwnLen, 1); g.p.set(P::kSpeed, speed); g.p.set(P::kSwing, swing); g.p.setLength(len); g.run(); g.p.set(P::kLiveRepeat, rep); start(g);
+        const double size = P::ticksOf(speed) / 24.0; double round = len * size; const double q = ticks[rep] / 24.0; while (std::fabs(round / q - std::round(round / q)) > 1e-6 || round < 12) round += len * size; const double around = len * size; if (round <= around) round *= 2;
+        const double both = std::lcm((int)P::ticksOf(speed), ticks[rep]) / 24.0, group = std::ceil(std::max(2 * size, 2 * q) / both) * both, a = std::ceil((nth ? 5.2 : 2.0) / group) * group, b = std::min(a + (nth ? 3 : 2) * group, a + std::floor(len * size / group + 1e-6) * group); if (b <= a || std::fabs(around / both - std::round(around / both)) > 1e-6) continue;   // whole groups, not more than once around
+        to(g, a - 0.1); const double t0 = g.p.time_; g.rec.clear(); g.run({mpc::MidiEvent::noteOn(0, 50, 100)}); to(g, b - 0.1 * std::min(q, size)); g.run({mpc::MidiEvent::noteOff(0, 50)}); to(g, b + 0.35 * std::min(q, size)); auto x = onsets(g.rec); for (double& v : x) v += t0;
+        // finer than 16 ratchets or crossing a step without a common beat: single hits, one for each step at most
+        to(g, a - 0.1 + round); const double t1 = g.p.time_; g.rec.clear(); to(g, b + 0.35 * std::min(q, size) + round); auto y = onsets(g.rec); for (double& v : y) v += t1 - round; ++all;
+        double off = 0; bool ok = x.size() == y.size() && !x.empty(); for (size_t i = 0; ok && i < x.size(); ++i) off = std::max(off, std::fabs(x[i] - y[i])); ok = ok && off < 0.06 + (q > size ? (swing - 50) * 0.01 * size : 0);
+        if (!ok && ++bad < 40) std::printf("repeat %d speed %d swing %d len %d: %zu held, %zu played, off by %.3f\n", rep, speed, swing, len, x.size(), y.size(), off);
+    }
+    std::printf("NOTE REPEAT: %d of %d differ\n", bad, all); CHECK(bad == 0);
+}
+static void liveWildTests(int rounds)   // everything at once, in any order: nothing hangs, no step behind the end, STOP always ends LIVE
+{
+    uint32_t rnd = 77; auto random = [&](int n) { rnd = rnd * 1664525u + 1013904223u; return (int)((rnd >> 8) % (uint32_t)n); };
+    for (int seed = 0; seed < rounds; ++seed)
+    {
+        std::unique_ptr<Rig> r(new Rig); Rig& g = *r; auto& p = g.p; click(g); g.p.prepare(44100, 128); g.p.set(P::kOwnLen, (float)random(2)); std::vector<uint8_t> saved; g.block = 32 << random(4); g.loop = random(2) ? 4 * (1 + random(3)) : 0; int down = -1;
+        for (int i = 0; i < 500; ++i)
+        {
+            const int what = random(26);
+            if (what < 8) { if (down < 0) { down = random(128); g.run({mpc::MidiEvent::noteOn(0, down, 1 + random(127), random(g.block))}); } else { g.run({mpc::MidiEvent::noteOff(0, down)}); down = -1; } }
+            else if (what == 8) p.set(P::kLive, (float)random(2)); else if (what == 9) { g.playing = !g.playing; if (g.playing && random(2)) g.ppq = random(8); }
+            else if (what == 10) p.set(P::kLiveRepeat, (float)random(7)); else if (what == 11) p.set(P::kLiveGrid, (float)random(7)); else if (what == 12) p.set(P::kTrackTap1 + random(16), 1); else if (what == 13) p.set(P::kSpeed, (float)random(8));
+            else if (what == 14) p.set(P::kSwing, 50 + (float)random(26)); else if (what == 15) p.setLength(1 + random(random(2) ? 20 : 70)); else if (what == 16) p.set(P::kOwnLen, (float)random(2)); else if (what == 17) p.set(P::kKeypad, (float)random(2));
+            else if (what == 18) p.set(P::kBarTap1 + random(8), 1); else if (what == 19) p.set(random(2) ? P::kGroupUp : P::kGroupDown, 1); else if (what == 20) p.set(random(2) ? P::kUndo : P::kLiveClear, 1); else if (what == 21) p.set(P::kGrTime1 + random(16), (float)random(101) - 50);
+            else if (what == 22) { if (saved.empty() || random(2)) { saved.clear(); p.saveExtraState(saved); } else p.loadExtraState(saved.data(), saved.size()); } else if (what == 23) p.set(random(2) ? P::kStepCopy : P::kLenMode, (float)random(2)); else if (what == 24) { p.set(P::kFollow, (float)random(2)); p.set(P::kRestart, (float)random(6)); } else p.set(P::kDouble, 1);
+            g.run({}, 1 + random(40)); if (random(60) == 0) nap(3);
+            for (float x : g.l) if (!(std::fabs(x) < 20)) { CHECK(!"sound"); break; } g.rec.clear();
+        }
+        // the end: STOP while everything is on
+        p.set(P::kLive, 1); g.run({}, 2); g.playing = false; p.internalSuspend(); p.internalResume(); g.run({}, 200); CHECK(!p.getBool(P::kLive) && p.run_ < 0); if (down >= 0) g.run({mpc::MidiEvent::noteOff(0, down)}); CHECK(!p.liveHeld() && p.liveEvents_ == 0);
+        for (const auto& w : p.waits_) CHECK(!w.on); g.run({}, 4000); g.rec.clear(); g.run({}, 200); CHECK(g.peak(0, g.rec.size()) < 1e-3f);
+        p.set(P::kSpeed, 4); p.set(P::kSwing, 50); p.set(P::kLenMode, 0); p.set(P::kStepCopy, 0); p.set(P::kLiveRepeat, 0); p.set(P::kLiveGrid, 3); g.run({}, 3); p.set(P::kLive, 1); g.run({}, 3); p.set(P::kLiveClear, 1); g.run({}, 3); for (int s = 0; s < p.lengthOf(p.track_); ++s) CHECK(!p.step(p.track_, 0, s).on); g.run({mpc::MidiEvent::noteOn(0, 60, 90)}); g.run({mpc::MidiEvent::noteOff(0, 60)}); int n = 0; for (int s = 0; s < P::kLenMax; ++s) n += p.step(p.track_, 0, s).on != 0; CHECK(n == 1);   // and it still works
+    }
 }
 static void liveTests()
 {
@@ -1324,6 +1420,218 @@ static void liveTests()
     }
 }
 
+struct ARig : Rig { ARig(bool kick = true) : Rig(kick) { p.prepare(44100, 128); } };
+static automation::Lane& lane(Rig& g, int scope, int i) { return g.p.lane_a_[scope][i]; }
+static int addAuto(Rig& g, int target, float from, float to)   // a straight line over the whole length
+{
+    g.p.addLane(target); const int s = g.p.autoScope_, i = g.p.autoSel_[s], n = g.p.autoSteps(s, target) * automation::kDots;
+    for (int k = 0; k < n; ++k) lane(g, s, i).put(k, automation::pack(from + (to - from) * (float)k / (float)(n - 1)));
+    g.p.autoCount_.fetch_add(1);
+    return i;
+}
+static void toBeat(Rig& g, double beat) { while (g.ppq < beat - 1e-9) g.run(); }
+static void autoTests()
+{
+    using namespace automation;
+    const int cut = P::lCutoff, k0 = 0;
+    {   // which numbers count; every parameter has a name, a value and a knob
+        ARig g; int n = 0; std::string all;
+        for (int x = 0; x < kEnd; ++x) if (valid(x)) { ++n; CHECK(!g.p.autoName(x).empty() && !g.p.autoValue(x, 0.5f).empty()); const float b = g.p.autoBase(x); CHECK(b >= 0 && b <= 1); CHECK(g.p.autoValue(x, b).size() < 32); if (x < 64 || x >= kGlobal) all += g.p.autoName(x) + "=" + g.p.autoValue(x, b) + "  "; }
+        std::printf("%d things can have a curve\n%s\n", n, all.c_str()); CHECK(n == 16 * 29 + 26 + 40);
+        std::set<int> seen; for (int c = 0; c < P::kAuCats; ++c) for (int l = 0; l < 8; ++l) for (int i = 0; i < P::kAuPicks; ++i) if (const int x = P::autoPick(c, i, 3, l); x >= 0) { CHECK(valid(x)); seen.insert(x); }
+        CHECK(seen.size() == 29 + 26 + 40);   // all can be reached on ADD
+    }
+    {   // saved as runs: comes back the same
+        std::mt19937 r(5);
+        for (int round = 0; round < 300; ++round)
+        {
+            Lane a; a.make(4096); a.target = 11; a.on = round & 1; const int n = r() % 4096;
+            for (int i = 0; i < n;) { const int c = 1 + r() % 40; const uint16_t v = r() % 5 == 0 ? kNone : (uint16_t)(r() % 65535); const bool line = r() & 1; for (int k = 0; k < c && i < n; ++k, ++i) a.put(i, line ? (uint16_t)std::min(65534u, v + 9u * k) : v); }
+            std::vector<uint8_t> o; write(a, a.used, o); Curve c; size_t p = 0; CHECK(parse(o.data(), o.size(), p, 4096, c)); CHECK(p == o.size() && c.on == a.on && c.target == 11);
+            bool same = true; for (int i = 0; i < 4096; ++i) same = same && c.at(i) == a.at(i); CHECK(same);
+            for (size_t cutAt = 0; cutAt < o.size(); cutAt += 1 + o.size() / 9) { Curve d; size_t q = 0; CHECK(!parse(o.data(), cutAt, q, 4096, d)); }
+        }
+    }
+    {   // a line over 2 bars moves the cutoff of drum 1 and of nothing else; a lock wins; off or no curve = the knob
+        ARig g; for (int s : {0, 4, 8, 12}) { g.press(s, 100); g.release(s); } g.p.set(P::kBars, 32); g.run();
+        g.press(4, 100); g.p.set(P::kCutoff, 500); g.run(); g.release(4);
+        const int i = addAuto(g, cut, 0.2f, 0.8f); nap(150);
+        g.playing = true; g.ppq = 0;
+        double worst = 0; int seen = 0;
+        while (g.ppq < 24) { g.run(); if (!(g.p.autoOn_[0] >> cut & 1)) continue; const double at = std::fmod(g.ppq * 4 - 64 / 44100.0 * 8, 32.0) / 32; worst = std::max(worst, std::fabs(g.p.autoN_[0][cut] - (0.2 + 0.6 * std::min(1.0, at * 128 / 127)))); ++seen; CHECK(g.p.autoOn_[1] == 0 && g.p.autoG_ == 0); }
+        std::printf("line: %d pieces, worst %.4f\n", seen, worst); CHECK(seen > 1000 && worst < 0.004);
+        for (P::Voice& v : g.p.voices_) if (v.active) CHECK(v.track == 0);
+        // step 5 keeps its 500 Hz, the others take the curve
+        g.playing = false; g.run(); g.ppq = 0; g.playing = true; toBeat(g, 1.1); { P::Voice& v = g.p.voices_[g.p.lane_[0]]; CHECK(std::fabs(v.plain[cut] - 500) < 2); }
+        toBeat(g, 2.1); { P::Voice& v = g.p.voices_[g.p.lane_[0]]; const float want = g.p.param(P::kCutoff).toPlain(g.p.autoN_[0][cut]); std::printf("voice %.0f Hz, curve %.0f Hz\n", v.plain[cut], want); CHECK(std::fabs(v.plain[cut] - want) < want * 0.02); }
+        lane(g, 0, i).on = false; toBeat(g, 3.1); CHECK(g.p.autoOn_[0] == 0); { P::Voice& v = g.p.voices_[g.p.lane_[0]]; CHECK(v.plain[cut] > 17900); }
+        CHECK(std::fabs(g.p.get(P::kCutoff) - 18000) < 1);   // the knob itself never moved
+    }
+    {   // drums of other lengths and speeds, all drums, LFO, mixer
+        ARig g; g.p.set(P::kOwnLen, 1); g.run(); for (int s : {0, 8}) { g.press(s, 100); g.release(s); }
+        g.p.len_[0] = 130; g.p.len_[1] = 12; g.p.speed_[1] = 6; g.p.steps_[P::kBarMax * 16].on = 1; g.run(); nap(200);
+        CHECK(g.p.wholeLen() == 130); CHECK(g.p.autoSteps(0, 64 + cut) == 12);
+        addAuto(g, 64 + cut, 0, 1); addAuto(g, kGlobal + 3, 0, 1); addAuto(g, kLfo + 5 * 2 + P::oDepth, 0, 1); addAuto(g, dMix, 0, 1); addAuto(g, dSwing, 0, 1); addAuto(g, kGlobal + 25, 0, 1);
+        g.playing = true; double w[4] = {};
+        while (g.ppq < 80)
+        {
+            g.run(); const double x = g.ppq * 4 - 128 * 8 / 44100.0 * 0.5; if (x < 1) continue;
+            auto near = [&](double is, double at, double len) { const double want = at / len * (len * 4) / (len * 4 - 1); return at > len - 0.3 || at < 0.05 ? 0.0 : std::fabs(is - want); };
+            w[0] = std::max(w[0], near(g.p.autoN_[1][cut], std::fmod(x * 2, 12), 12)); w[1] = std::max(w[1], near(g.p.param(P::kPuBoom).toNormalised(g.p.held(P::kPuBoom)), std::fmod(x, 130), 130));
+            w[2] = std::max(w[2], near(g.p.autoLN_[2][P::oDepth], std::fmod(x, 130), 130)); w[3] = std::max(w[3], near(g.p.autoN_[0][dMix], std::fmod(x, 130), 130));
+        }
+        std::printf("other lengths: %.4f %.4f %.4f %.4f\n", w[0], w[1], w[2], w[3]); for (double x : w) CHECK(x < 0.02);
+    }
+    for (int len : {16, 20, 130}) for (int counts : {1, 0})   // recording with the MPC standing still: 4 clicks, one pass, then silence; the beginning is not overwritten
+    {
+        ARig g; g.p.set(P::kOwnLen, 1); g.run(); for (int s : {0, 4}) { g.press(s, 100); g.release(s); } g.p.len_[0] = len; g.run(); nap(150);
+        g.p.set(P::kAuCountIn, counts); g.p.addLane(dPunch); g.rec.clear();
+        g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0);
+        int blocks = 0; double counted = 0; std::string shown;
+        while (g.p.autoRec_ == 1 && blocks++ < 2000) { const char c = (char)('0' + g.p.autoShow_); if (shown.empty() || shown.back() != c) shown += c; g.run(); counted += g.block / 44100.0; }
+        CHECK(g.p.autoRec_ == 2); CHECK(counts ? shown == "4321" && std::fabs(counted - 2.0) < 0.01 : counted < 0.01);
+        double t = 0; const double all = len * 0.125; blocks = 0;
+        while (g.p.autoRec_ == 2 && blocks++ < 40000) { g.p.set(P::kAuKnob1, (float)std::min(1.0, 0.1 + 0.8 * t / all)); g.run(); t += g.block / 44100.0; }
+        CHECK(std::fabs(t - all) < 0.01);
+        automation::Lane& l = lane(g, 0, g.p.autoSel_[0]); double worst = 0; int holes = 0;
+        for (int i = 0; i < len * 4; ++i) { if (l.at(i) == kNone) { ++holes; continue; } worst = std::max(worst, std::fabs(unpack(l.at(i)) - (0.1 + 0.8 * i / (len * 4.0)))); }
+        std::printf("recorded %d steps: %s, %.2f s, worst %.4f, holes %d, behind %d\n", len, shown.c_str(), t, worst, holes, l.at(len * 4) != kNone); CHECK(holes == 0 && worst < 0.8 / (len * 4) * 2 + 0.004); CHECK(l.used == len * 4);
+        const uint32_t hits = g.p.hitNo_[0]; g.run({}, 700); CHECK(g.p.hitNo_[0] == hits && hits == (len == 130 ? 2u : 2u)); CHECK(g.p.run_ < 0 && !g.p.running_);   // it stands still again
+    }
+    {   // with the MPC running: waits for the start of the pattern, then exactly one round, and the MPC goes on
+        ARig g; for (int s : {0, 4}) { g.press(s, 100); g.release(s); } g.p.set(P::kBars, 32); g.run(); nap(150);
+        const int i = addAuto(g, cut, 0.5f, 0.5f); g.playing = true; toBeat(g, 3); g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0); CHECK(g.p.autoRec_ == 1); toBeat(g, 5.5); CHECK(g.p.autoShow_ == 3); toBeat(g, 7.99); CHECK(g.p.autoRec_ == 1);
+        toBeat(g, 8.02); CHECK(g.p.autoRec_ == 2); toBeat(g, 12); g.p.set(P::kAuKnob1, 0.9f); toBeat(g, 15.98); CHECK(g.p.autoRec_ == 2); toBeat(g, 16.03); CHECK(g.p.autoRec_ == 0 && g.p.autoNote_ == P::aRecorded);
+        toBeat(g, 20); bool same = true; for (int k = 0; k < 128; ++k) same = same && std::fabs(unpack(lane(g, 0, i).at(k)) - (k < 64 ? 0.5f : 0.9f)) < 1e-3f; CHECK(same); CHECK(g.p.run_ > 0);
+        // punched in without COUNT-IN: one round from there
+        g.p.set(P::kAuCountIn, 0); toBeat(g, 21); g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0); CHECK(g.p.autoRec_ == 2); g.p.set(P::kAuKnob1, 0.2f); toBeat(g, 28.95); CHECK(g.p.autoRec_ == 2); toBeat(g, 29.05); CHECK(g.p.autoRec_ == 0);
+        // STOP on the MPC ends it, and what was recorded stays
+        g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0); g.p.set(P::kAuKnob1, 0.7f); toBeat(g, 31); g.playing = false; g.p.reset(); g.run({}, 3); CHECK(g.p.autoRec_ == 0); CHECK(g.p.run_ < 0);
+        // without ONE PASS it goes on, and writes only while the knob moves
+        g.p.set(P::kAuPass, 0); g.playing = true; g.ppq = 0; g.run(); g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0); toBeat(g, 9); CHECK(g.p.autoRec_ == 2); g.p.set(P::kAuKnob1, 0.05f); toBeat(g, 15); CHECK(std::fabs(unpack(lane(g, 0, i).at(16)) - 0.05f) < 1e-3f); CHECK(std::fabs(unpack(lane(g, 0, i).at(90)) - 0.05f) > 0.05f); g.p.set(P::kAuRec, 1); g.run(); CHECK(g.p.autoRec_ == 0);
+    }
+    {   // STOP while it counts or records on its own; LIVE ends it; its own knob on another page records too
+        ARig g; g.press(0, 100); g.release(0); nap(150); g.p.addLane(cut);
+        g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0); g.run({}, 100); CHECK(g.p.autoRec_ == 1); g.p.reset(); g.run({}, 30); CHECK(g.p.autoRec_ == 0); g.run({}, 200); CHECK(!g.p.running_);
+        g.p.set(P::kAuCountIn, 0); g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0); g.run({}, 100); CHECK(g.p.autoRec_ == 2 && g.p.running_); g.p.set(P::kCutoff, 1000); g.run({}, 100); CHECK(std::fabs(g.p.autoVal_ - g.p.getNormalised(P::kCutoff)) < 1e-4f); g.p.reset(); g.run({}, 30); CHECK(g.p.autoRec_ == 0 && !g.p.running_);
+        g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0); g.run({}, 50); g.p.set(P::kLive, 1); g.run({}, 3); CHECK(g.p.autoRec_ == 0 && g.p.live_); g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0); g.run({}, 3); CHECK(!g.p.live_ && !g.p.getBool(P::kLive)); g.run({}, 20); g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0); g.run({}, 5); CHECK(g.p.autoRec_ == 0 && !g.p.running_);
+    }
+    {   // the knobs draw the 16 steps of the bar, the finger what is under it; zoom, copy, paste, smooth, clear, remove, 16 at most
+        ARig g; g.press(0, 100); g.release(0); g.p.set(P::kBars, 32); g.run(); nap(150);
+        g.p.set(P::kAuSmooth, 1); g.run(); CHECK(g.p.autoNote_ == P::aNoLane);
+        g.p.addLane(cut); g.run(); automation::Lane& l = lane(g, 0, 0); CHECK(std::fabs(g.p.get(P::kAuKnob1 + 3) - 1) < 1e-4f); CHECK(l.used == 0);
+        g.p.set(P::kAuKnob1 + 3, 0.25f); g.run(); for (int i = 0; i < 24; ++i) CHECK((l.at(i) == kNone) == (i < 12 || i >= 16)); CHECK(std::fabs(unpack(l.at(13)) - 0.25f) < 1e-4f); CHECK(words(g.p, P::kAuKnob1 + 3, g.p.get(P::kAuKnob1 + 3)) == words(g.p, P::kCutoff, g.p.param(P::kCutoff).toPlain(0.25f)));
+        g.p.set(P::kAuNext, 1); g.run(); CHECK(g.p.autoBar_ == 1); g.p.set(P::kAuKnob1 + 15, 0.5f); g.run(); CHECK(std::fabs(unpack(l.at(127)) - 0.5f) < 1e-4f); g.p.set(P::kAuNext, 0); g.run(); CHECK(g.p.autoBar_ == 1);
+        g.p.set(P::kAuDraw1, 0.4f); g.run(); for (int i = 0; i < 8; ++i) CHECK(l.at(i) != kNone); std::printf("finger over all: %.3f, %.3f\n", unpack(l.at(0)), g.p.get(P::kAuDraw1)); CHECK(std::fabs(unpack(l.at(0)) - 0.4f) < 0.01f);
+        g.p.set(P::kAuZoom, 1); g.run(); g.p.set(P::kAuDraw1 + 2, 0.1f); g.run(); CHECK(std::fabs(unpack(l.at(72)) - 0.1f) < 1e-4f && l.at(76) == kNone); CHECK(std::fabs(g.p.get(P::kAuKnob1 + 2) - 0.1f) < 1e-4f);
+        g.p.set(P::kAuCopy, 1); g.run(); g.p.set(P::kAuPrev, 1); g.run(); g.p.set(P::kAuPaste, 1); g.run(); for (int i = 0; i < 64; ++i) CHECK(l.at(i) == l.at(64 + i));
+        for (int i = 0; i < 128; ++i) l.put(i, i < 64 ? 0 : 60000); g.p.set(P::kAuSmooth, 1); g.run(); int jumps = 0; for (int i = 0; i < 127; ++i) { jumps = std::max(jumps, l.at(i + 1) - l.at(i)); CHECK(l.at(i + 1) >= l.at(i)); } std::printf("smooth: the largest step is %d of 60000\n", jumps); CHECK(jumps < 15000); CHECK(l.at(0) == 0 && l.at(127) == 60000);
+        g.p.set(P::kAuClear, 1); g.run(); CHECK(l.used == 0 && l.target == cut); g.p.set(P::kAuRemove, 1); g.run(); CHECK(g.p.autoLanes_[0] == 0 && g.p.autoSel_[0] == -1);
+        int made = 0; for (int i = 0; i < 20; ++i) made += g.p.addLane(kGlobal + i); CHECK(made == 16 && g.p.autoNote_ == P::aFull); CHECK(!g.p.addLane(kGlobal + 2) && g.p.autoNote_ == P::aThere && g.p.autoSel_[0] == 2);
+        g.p.set(P::kAuRow1 + 1, 1); g.run(); g.p.set(P::kAuTap1 + 1, 1); g.run(); CHECK(!lane(g, 0, g.p.laneNo(0, g.p.autoTop_[0] + 1)).on);
+        for (int i = 0; i < 20; ++i) { g.p.set(P::kAuWheel, g.p.get(P::kAuWheel) + 0.0079f); g.run(); } CHECK(g.p.autoSel_[0] == 15 && g.p.autoTop_[0] == 11);
+    }
+    {   // LEARN: the first knob that is turned, whichever it is; held pads and other drums don't count
+        auto learnt = [&](Rig& g, auto turn) { g.p.set(P::kAuLearn, 1); g.run({}, 3); turn(); g.run({}, 3); CHECK(!g.p.getBool(P::kAuLearn)); const int i = g.p.autoSel_[0]; return i < 0 ? -1 : lane(g, 0, i).target.load(); };
+        ARig g; g.press(0, 100); g.release(0);
+        CHECK(learnt(g, [&] { g.p.set(P::kReso, 40); }) == P::lReso); CHECK(learnt(g, [&] { g.p.set(P::kMxVol1 + 4, -6); }) == 4 * 64 + dMix); CHECK(learnt(g, [&] { g.p.set(P::kMxSend1 + 2, 30); }) == 2 * 64 + dPunch); CHECK(learnt(g, [&] { g.p.set(P::kPuBoom, 70); }) == kGlobal + 3);
+        CHECK(learnt(g, [&] { g.p.set(P::kSwing, 60); }) == dSwing); CHECK(learnt(g, [&] { g.p.set(P::kLfoSpeed, 3); }) == kLfo + P::oSpeed); CHECK(learnt(g, [&] { g.p.set(P::kVolume, 50); }) == kGlobal); CHECK(learnt(g, [&] { g.p.set(P::kCoThreshold, -30); }) == kGlobal + 14); CHECK(learnt(g, [&] { g.p.set(P::kGrAmount, 50); }) == kGlobal + 25);
+        g.p.set(P::kModAdd, 1); g.run(); CHECK(learnt(g, [&] { g.p.set(P::kModDepth, 20); }) == kLfo + P::oDepth); CHECK(learnt(g, [&] { g.p.set(P::kModOffset, 20); }) == kLfo + P::oOffset);
+        g.p.set(P::kAuLearn, 1); g.run({}, 2); g.p.set(P::kTrackTap1 + 5, 1); g.run({}, 3); CHECK(g.p.getBool(P::kAuLearn)); g.press(3, 90); g.p.set(P::kTune, 5); g.run(); g.release(3); CHECK(g.p.getBool(P::kAuLearn)); g.p.set(P::kTune, 3); g.run(); CHECK(!g.p.getBool(P::kAuLearn) && lane(g, 0, g.p.autoSel_[0]).target == 5 * 64 + P::lTune);
+    }
+    {   // REC while a beat is tried out on BEATS: the beat ends, the count-in runs
+        ARig g; g.press(0, 100); g.release(0); g.p.addLane(P::lCutoff);
+        auto on = [&](int n) { for (int i = 0; i < n; ++i) { g.p.displayText(P::kBtText); g.run({}, 4); nap(20); } };
+        on(30); g.p.set(P::kBtStyleRow1 + 3, 1); on(20); g.p.set(P::kBtRow1, 1); on(20); CHECK(g.p.beat_.load() != nullptr);
+        g.p.set(P::kAuRec, 1); for (int i = 0; i < 400 && g.p.autoRec_ != 2; ++i) on(1);
+        CHECK(g.p.beat_.load() == nullptr && g.p.autoRec_ == 2);
+    }
+    {   // a pattern takes its curves along; the song plays them, its own curve wins at its place; EDIT brings them back; saved, UNDO
+        ARig g; for (int s : {0, 4}) { g.press(s, 100); g.release(s); } nap(150);
+        addAuto(g, cut, 0.3f, 0.3f); addAuto(g, kGlobal + 3, 0.6f, 0.6f); g.run(); g.p.set(P::kNewPattern, 1); nap(80); g.run({}, 3); CHECK(g.p.patBars_[0] == 1);
+        lane(g, 0, 0).clear(); g.p.takeCurves(0, {}); addAuto(g, P::lReso, 0.9f, 0.9f); g.p.set(P::kNewPattern, 1); nap(80); g.run({}, 3); CHECK(g.p.patBars_[1] == 1); CHECK(g.p.pat_[0].load()->curves.size() == 2 && g.p.pat_[1].load()->curves.size() == 1);
+        g.p.part_[0] = P::packPart({0, 1, 0}); g.p.part_[1] = P::packPart({1, 2, 0}); g.p.part_[2] = P::packPart({0, 1, 0}); g.p.partCount_ = 3; g.p.set(P::kSongOn, 1); g.p.set(P::kAuScope, 1); g.run(); CHECK(g.p.songSteps() == 64);
+        g.p.addLane(cut); { automation::Lane& l = lane(g, 1, 0); for (int i = 48 * 4; i < 56 * 4; ++i) l.put(i, pack(0.1f)); g.p.autoCount_.fetch_add(1); }
+        auto look = [&](double beat) { toBeat(g, beat); char b[80]; auto v = [&](bool on, float x) { return on ? (int)std::lround(x * 100) : -1; }; std::snprintf(b, sizeof b, "%d %d %d", v(g.p.autoOn_[0] >> cut & 1, g.p.autoN_[0][cut]), v(g.p.autoOn_[0] >> P::lReso & 1, g.p.autoN_[0][P::lReso]), v(g.p.autoG_ >> 3 & 1, g.p.autoGN_[3] / 100)); return std::string(b); };
+        g.playing = true; g.ppq = 0; CHECK(look(1) == "30 -1 60"); CHECK(look(5) == "-1 90 -1"); CHECK(look(11) == "-1 90 -1"); CHECK(look(12.5) == "10 -1 60"); CHECK(look(14.5) == "30 -1 60"); CHECK(look(17) == "30 -1 60");
+        CHECK(look(28.5) == "10 -1 60");   // the second round
+        g.playing = false; g.run();
+        const std::vector<uint8_t> saved = [&] { std::vector<uint8_t> v; g.p.saveExtraState(v); return v; }(); std::printf("project with curves: %zu bytes\n", saved.size());
+        ARig h(false); h.p.loadExtraState(saved.data(), saved.size()); h.run({}, 3); CHECK(h.p.autoLanes_[0] == 1 && h.p.autoLanes_[1] == 1 && h.p.pat_[0].load()->curves.size() == 2); CHECK(lane(h, 1, 0).at(200) == pack(0.1f) && lane(h, 1, 0).at(10) == kNone);
+        std::vector<uint8_t> again; h.p.saveExtraState(again); CHECK(again == saved);
+        for (size_t n = saved.size() - 1; n > saved.size() - 120; --n) { ARig x(false); x.p.loadExtraState(saved.data(), n); x.run(); }   // cut off: no harm
+        g.p.toEdit_ = 1; g.run({}, 2); CHECK(g.p.autoLanes_[0] == 2 && lane(g, 0, 0).at(3) == pack(0.3f));
+        // recording into the song switches SONG on, and goes once through it
+        g.p.set(P::kSongOn, 0); g.p.set(P::kAuCountIn, 0); g.run(); g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0); CHECK(g.p.getBool(P::kSongOn)); int n = 0; while (g.p.autoRec_ != 0 && ++n < 9000) { if (n == 100) g.p.set(P::kAuKnob1, 0.77f); g.run(); }
+        std::printf("song: %.2f s\n", n * 128 / 44100.0); CHECK(std::fabs(n * 128 / 44100.0 - 8.0) < 0.02); CHECK(lane(g, 1, 0).used == 256); g.run({}, 5); CHECK(!g.p.running_);
+    }
+    {   // UNDO and REDO: a take is one step, a removed curve comes back; DOUBLE, CLEAR TRACK and CLEAR ALL
+        ARig g; g.press(0, 100); g.release(0); g.run(); nap(700); g.run(); nap(700); g.p.addLane(cut); g.run(); nap(900); g.run(); nap(300);
+        const size_t before = g.p.undoes_.size(); g.p.set(P::kAuCountIn, 0); g.p.set(P::kAuRec, 1); g.run(); g.p.set(P::kAuRec, 0);
+        for (int i = 0; g.p.autoRec_ != 0 && i < 1000; ++i) { g.p.set(P::kAuKnob1, 0.2f + 0.0008f * i); g.run(); std::this_thread::sleep_for(std::chrono::microseconds(2900)); }
+        nap(900); g.run(); nap(300); std::printf("a take: %zu steps of UNDO\n", g.p.undoes_.size() - before); CHECK(g.p.undoes_.size() == before + 1); const uint16_t v = lane(g, 0, 0).at(40); CHECK(v != kNone);
+        g.p.set(P::kUndo, 1); nap(80); g.run({}, 3); CHECK(g.p.autoLanes_[0] == 1 && lane(g, 0, 0).used == 0); nap(400); g.p.set(P::kRedo, 1); nap(80); g.run({}, 3); CHECK(lane(g, 0, 0).at(40) == v); nap(400);
+        addAuto(g, kGlobal + 1, 0, 1); g.p.set(P::kDouble, 1); g.run(); CHECK(g.p.lengthOf(0) == 32); CHECK(lane(g, 0, 0).at(104) == v && lane(g, 0, 1).at(64) == 0 && lane(g, 0, 1).at(127) == 65534);
+        g.p.set(P::kOwnLen, 1); g.run(); g.p.clearTrack(); CHECK(g.p.autoLanes_[0] == 1 && g.p.laneNo(0, 0) == 1); g.p.clearAll(); CHECK(g.p.autoLanes_[0] == 0);
+    }
+    {   // without a curve, the sound and the saved project are bit for bit as in 1.2.1: no curve touches anything. With an empty or a switched-off one as well
+        auto play = [&](int how) { ARig g; for (int s : {0, 3, 8, 14}) { g.press(s, 100); g.release(s); } g.p.set(P::kCutoff, 3000); g.p.set(P::kMxSend1, 50); g.run(); nap(120); if (how) { g.p.addLane(cut); g.p.addLane(kGlobal + 3); g.p.addLane(dMix); } if (how == 2) for (int i = 0; i < 3; ++i) { for (int k = 0; k < 64; ++k) lane(g, 0, i).put(k, 9999); lane(g, 0, i).on = false; } g.rec.clear(); g.playing = true; g.ppq = 0; g.run({}, 1500); return g.rec; };
+        const auto a = play(0); CHECK(play(1) == a); CHECK(play(2) == a);
+        ARig g; std::vector<uint8_t> v; g.p.saveExtraState(v); CHECK(std::search(v.begin(), v.end(), (const uint8_t*)"AUT1", (const uint8_t*)"AUT1" + 4) == v.end());
+    }
+    {   // the page: columns, playhead, texts
+        ARig g; g.press(0, 100); g.release(0); g.p.set(P::kBars, 128); g.run(); nap(200); addAuto(g, cut, 0, 1); auto look = [&] { for (int i = 0; i < 6; ++i) { words(g.p, P::kAuText, 0); g.run(); nap(60); } };
+        look(); CHECK(g.p.getInt(P::kAuCol1) == 1 && g.p.getInt(P::kAuCol1 + 143) == 56); bool up = true; for (int c = 1; c < 144; ++c) up = up && g.p.getInt(P::kAuCol1 + c) >= g.p.getInt(P::kAuCol1 + c - 1); CHECK(up); CHECK(g.p.getInt(P::kAuBand1) == 255 && g.p.getInt(P::kAuBand1 + 1) == 255 && g.p.getInt(P::kAuBand1 + 2) == 192);
+        CHECK(words(g.p, P::kAuTitle, 0) == "1  Kick :  Cutoff"); CHECK(words(g.p, P::kAuValue, 0) == "BAR 1 OF 8"); CHECK(words(g.p, P::kAuTick1 + 7, 0) == "8"); CHECK(words(g.p, P::kAuCount, 0) == "1 OF 16"); std::printf("%s | %s\n", words(g.p, P::kAuWhere, 0).c_str(), words(g.p, P::kAuText, 0).c_str());
+        g.playing = true; g.ppq = 16; look(); int at = 0; for (int b = 0; b < 9; ++b) at += g.p.getInt(P::kAuPlay1 + b) > 0 ? b * 100 + g.p.getInt(P::kAuPlay1 + b) : 0; std::printf("playhead %d, %s\n", at, words(g.p, P::kAuValue, 0).c_str()); CHECK(at >= 416 && at <= 422);
+        for (int c = 0; c < P::kAuCats; ++c) { g.p.set(P::kAuCat1 + c, 1); for (int i = 0; i < 4; ++i) { words(g.p, P::kAuAddText, 0); g.run(); nap(60); } std::string all; for (int i = 0; i < 28; ++i) all += words(g.p, P::kAuPickText1 + i, 0) + (g.p.getInt(P::kAuPickState1 + i) == 2 ? "*, " : ", "); std::printf("%s: %s\n", words(g.p, P::kAuAddText, 0).c_str(), all.c_str()); }
+    }
+}
+static void autoWildTests(int rounds)   // anything at any time: nothing breaks, all values stay in range, a saved project is the same again
+{
+    std::mt19937 r(77);
+    for (int round = 0; round < rounds; ++round)
+    {
+        ARig g; for (int s = 0; s < 16; s += 1 + r() % 5) { g.press(s, 100); g.release(s); }
+        for (int k = 0; k < 500; ++k)
+        {
+            auto flip = [&](int i) { g.p.set(i, g.p.getBool(i) ? 0 : 1); };
+            switch (r() % 26)
+            {
+                case 0: case 1: flip(P::kAuPick1 + r() % 28); break;
+                case 2: flip(P::kAuCat1 + r() % 6); break;
+                case 3: case 4: flip(P::kAuRec); break;
+                case 5: case 6: case 7: g.p.set(P::kAuKnob1 + r() % 32, (r() % 1000) / 999.0f); break;
+                case 8: flip(P::kAuScope); break;
+                case 9: flip((int[]){P::kAuPrev, P::kAuNext, P::kAuZoom, P::kAuCountIn, P::kAuPass}[r() % 5]); break;
+                case 10: flip((int[]){P::kAuSmooth, P::kAuCopy, P::kAuPaste, P::kAuClear, P::kAuRemove}[r() % 5]); break;
+                case 11: flip(P::kAuRow1 + r() % 10); break;
+                case 12: flip(P::kAuLearn); break;
+                case 13: g.p.set((int[]){P::kCutoff, P::kPuBoom, P::kLfoSpeed, P::kMxVol1, P::kVolume, P::kSwing}[r() % 6], r() % 60); break;
+                case 14: g.playing = !g.playing; if (!g.playing) g.p.reset(); break;
+                case 15: g.ppq = r() % 64; break;
+                case 16: g.p.setLength(1 + r() % 300); break;
+                case 17: flip(P::kNewPattern); nap(25); break;
+                case 18: flip(P::kPatAdd); break;
+                case 19: flip(P::kSongOn); break;
+                case 20: flip(r() % 3 ? P::kDouble : P::kUndo); break;
+                case 21: g.p.set(P::kSpeed, r() % 8); break;
+                case 22: flip(P::kTrackTap1 + r() % 16); break;
+                case 23: flip(r() % 2 ? P::kLive : P::kOwnLen); break;
+                case 24: if (r() % 3 == 0) { flip(P::kModAdd); } else flip(r() % 2 ? P::kPartLoop1 : P::kPartRemove); break;
+                default: if (g.p.patternCount() > 0 && r() % 2) g.p.toEdit_ = 1 + g.p.patternAt(0); words(g.p, P::kAuText, 0); words(g.p, P::kAuAddText, 0); break;
+            }
+            g.run({}, 1 + r() % 40);
+            bool good = true;
+            for (int i = 0; i < g.block; ++i) good = good && std::isfinite(g.l[i]) && std::fabs(g.l[i]) < 40;
+            for (int t = 0; t < 16; ++t) for (int x = 0; x < 30; ++x) if (g.p.autoOn_[t] >> x & 1) good = good && g.p.autoN_[t][x] >= 0 && g.p.autoN_[t][x] <= 1;
+            for (int s = 0; s < 2; ++s) { int n = 0; for (auto& l : g.p.lane_a_[s]) { n += l.target >= 0; good = good && l.used <= l.room; } good = good && n == g.p.autoLanes_[s] && (g.p.autoSel_[s] < 0 ? n == 0 : g.p.lane_a_[s][g.p.autoSel_[s]].target >= 0); }
+            CHECK(good); if (!good) { std::printf("round %d, %d\n", round, k); return; }
+        }
+        g.playing = false; if (g.p.live_) g.p.set(P::kLive, 0); if (g.p.autoRec_) g.p.endAuto(P::aStopped); g.run({}, 5); nap(60); g.run({}, 5);
+        std::vector<uint8_t> a, b; g.p.saveExtraState(a); ARig h(false); h.p.loadExtraState(a.data(), a.size()); h.run({}, 3); nap(30); h.run({}, 3); h.p.saveExtraState(b); if (a != b) { size_t i = 0; while (i < a.size() && i < b.size() && a[i] == b[i]) ++i; std::printf("round %d: %zu, %zu bytes, first difference at %zu\n", round, a.size(), b.size(), i); } CHECK(a.size() == b.size());
+    }
+}
 int main(int argc, char** v)   // "rec", "sounds", "new", "midi", "song", "timing", "layout", "lfo" or "steps" runs one part, for several at the same time
 {
     char dir[] = "/tmp/stegXXXXXX"; tmp = mkdtemp(dir); wavFile(tmp + "/click.wav", 3000, 8); wavFile(tmp + "/tone.wav", 440, 3000);
@@ -1339,8 +1647,12 @@ int main(int argc, char** v)   // "rec", "sounds", "new", "midi", "song", "timin
     if (part.empty() || part == "beats") { switchTests(); pushTests(); patternGrooveTests(); beatsTests(); }
     if (part.empty() || part == "sounds") { soundTests(); resetTests(); }
     if (part.empty() || part == "mixer") { soundTests(); mixerTests(); }
-    if (part.empty() || part == "frame") frameTests();
+    if (part.empty() || part == "frame") { frameTests(); keypadTests(); liveEndTests(); }
     if (part.empty() || part == "live") liveTests();
+    if (part.empty() || part == "deep") { liveDeepTests(); liveWildTests(12); }
+    if (part.empty() || part == "auto") { autoTests(); autoWildTests(8); }
+    if (part == "autowild") autoWildTests(argc > 2 ? std::atoi(v[2]) : 40);
+    if (part == "wild") liveWildTests(argc > 2 ? std::atoi(v[2]) : 60);
     if (part.empty() || part == "undo") { soundTests(); undoTests(); }
     if (!part.empty() && part != "steps") { std::printf(fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0; }
     {   // a pad sets a step silently; a tap clears it

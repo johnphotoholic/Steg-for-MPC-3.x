@@ -104,9 +104,10 @@ def row(number, light, glow, **more):   # one drum in the list: a flat key with 
     return key(430, 37, str(number), 20, light=light, glow=glow, at=(17, 17), tx=43, **{"ink": (170, 170, 172, 255), **more})
 
 
+SIX, EIGHT = [466 + 134 * i for i in range(6)], [466, 574, 670, 778, 874, 982, 1078, 1174]   # the columns of TRACKS: six keys of 128, or eight of 90 in four groups; make_skin.py has them too
 # TRACKS: the 16 drums in one list (a light = has steps, bright = chosen) ...
 tracks = []
-panel("panel_tracks.png", [(8, 3, 442, 617), (466, 4, 798, 40), (890, 266, 304, 44), (736, 540, 128, 66), (874, 316, 112, 44), (1098, 316, 112, 44)])
+panel("panel_tracks.png", [(8, 3, 442, 617), (466, 4, 798, 40)])
 for i in range(16):
     y = 8 + 38 * i
     strip("track%d.png" % (i + 1), [row(i + 1, OFF, False), row(i + 1, ON, True)])
@@ -126,11 +127,12 @@ for i in range(16):
     tracks.append({"image": "mixof.png", "param": "Mix Of %d" % (i + 1), "frames": 3, "x": 14, "y": 8 + 38 * i, "w": 34, "h": 36})
 logo = Image.open(os.path.join(HERE, "logo", "steg-logo.png")).convert("RGBA")
 logo = logo.crop(logo.getbbox())
-logo.resize((342, round(342 * logo.height / logo.width)), Image.LANCZOS).save(os.path.join(ASSETS, "logo.png"))
-tracks.append({"image": "logo.png", "x": 871, "y": 52, "w": 342, "h": round(342 * logo.height / logo.width)})
+LOGO_W = round(111 * logo.width / logo.height)   # as high as the first row of bars
+logo.resize((LOGO_W, 111), Image.LANCZOS).save(os.path.join(ASSETS, "logo.png"))
+tracks.append({"image": "logo.png", "x": 1042 - LOGO_W // 2, "y": 54, "w": LOGO_W, "h": 111})
 
 
-def heartbeat(n, frames, w=444, h=112):
+def heartbeat(n, frames, w=444, h=111):
     """Picture n of the heart monitor. 0 is the flat line. 1 is the hit itself: the beam is at the top of the peak, and then
     runs on to the right while the line behind it fades."""
     k = 3
@@ -185,150 +187,183 @@ def heartbeat(n, frames, w=444, h=112):
 
 BEATS = 20   # kBeatFrames in the source
 strip("beat.png", [heartbeat(i, BEATS) for i in range(BEATS)])
-tracks.append({"image": "beat.png", "param": "Beat", "frames": BEATS, "x": 820, "y": 147, "w": 444, "h": 112})
+tracks.append({"image": "beat.png", "param": "Beat", "frames": BEATS, "x": 820, "y": 171, "w": 444, "h": 111})
 
 
-# in its corner, a green SONG while the song plays, in the dots of an old LCD: 5 dots high, unlit dots shine through
-rows = [".. .### .##. #...# .###", "## #... #..# ##..# #...", "## .##. #..# #.#.# #.##", ".. ...# #..# #..## #..#", ".. ###. .##. #...# .###"]
-im = Image.new("RGBA", (80, 23), CLEAR)
-lit = Image.new("L", im.size, 0)
-for r, line in enumerate(rows):
-    for c, dot in enumerate(line):
-        box = (5 + 3 * c, 4 + 3 * r, 6 + 3 * c, 5 + 3 * r)   # 2 x 2 pixels and one between them: sharp on the screen, nothing smoothed
-        if dot == "#":
-            ImageDraw.Draw(lit).rectangle(box, fill=255)
-        elif c > 2 and dot == ".":
-            ImageDraw.Draw(im).rectangle(box, fill=(90, 255, 180, 30))
-glow = Image.new("RGBA", im.size, (40, 230, 140, 255))
-glow.putalpha(lit.filter(ImageFilter.GaussianBlur(2)).point(lambda v: v // 2))
-im = Image.alpha_composite(im, glow)
-im.paste((112, 255, 190, 255), (0, 0), lit)
-dim = im.copy()   # it blinks with the beat: bright, dim
-dim.putalpha(im.getchannel("A").point(lambda v: v * 3 // 10))
-strip("songlight.png", [Image.new("RGBA", im.size, CLEAR), dim, im])
+# in its corners, in the dots of an old LCD, 5 dots high: a green SONG while the song plays, and a red LIVE. Unlit dots shine through
+def lcd(name, rows, ink, light, pale):
+    im = Image.new("RGBA", (80, 23), CLEAR)
+    lit = Image.new("L", im.size, 0)
+    for r, line in enumerate(rows):
+        for c, dot in enumerate(line):
+            box = (5 + 3 * c, 4 + 3 * r, 6 + 3 * c, 5 + 3 * r)   # 2 x 2 pixels and one between them: sharp on the screen, nothing smoothed
+            if dot == "#":
+                ImageDraw.Draw(lit).rectangle(box, fill=255)
+            elif c > 2 and dot == ".":
+                ImageDraw.Draw(im).rectangle(box, fill=pale + (30,))
+    glow = Image.new("RGBA", im.size, light + (255,))
+    glow.putalpha(lit.filter(ImageFilter.GaussianBlur(2)).point(lambda v: v // 2))
+    im = Image.alpha_composite(im, glow)
+    im.paste(ink + (255,), (0, 0), lit)
+    dim = im.copy()   # it blinks with the beat: bright, dim
+    dim.putalpha(im.getchannel("A").point(lambda v: v * 3 // 10))
+    strip(name, [Image.new("RGBA", im.size, CLEAR), dim, im])
+
+
+lcd("songlight.png", [".. .### .##. #...# .###", "## #... #..# ##..# #...", "## .##. #..# #.#.# #.##", ".. ...# #..# #..## #..#", ".. ###. .##. #...# .###"], (112, 255, 190), (40, 230, 140), (90, 255, 180))
+lcd("livelight.png", [".. #... ### #...# ####", "## #... .#. #...# #...", "## #... .#. #...# ###.", ".. #... .#. .#.#. #...", ".. #### ### ..#.. ####"], (255, 104, 84), (255, 60, 40), (90, 255, 180))
 tracks.append({"image": "songlight.png", "param": "Song Light", "frames": 3, "x": 1165, "y": 161, "w": 80, "h": 23})
+tracks.append({"image": "livelight.png", "param": "Live Light", "frames": 3, "x": 836, "y": 161, "w": 80, "h": 23})
 # ... and the bars of the chosen drum: behind its end, inside without steps, with steps, playing, shown
-strip("bar.png", [key(80, 72, cap=(27, 27, 29)), key(80, 72, light=DIM, cap=(22, 52, 42)), key(80, 72, light=ON, glow=True, cap=(24, 82, 62)),
-                  key(80, 72, light=AMBER, glow=True, cap=(150, 92, 14)), key(80, 72, light=(255, 246, 220), glow=True, cap=LIT)])
-for i in range(16):
-    tracks.append({"image": "bar.png", "param": "Bar State %d" % (i + 1), "frames": 5, "x": 466 + 86 * (i % 4), "y": 54 + 78 * (i // 4), "w": 80, "h": 72})
+BAR_H = 111   # two rows of bars, below them the keys UNDO, REDO, CLEAR ALL in the same columns
+strip("bar.png", [key(80, BAR_H, cap=(27, 27, 29)), key(80, BAR_H, light=DIM, cap=(22, 52, 42)), key(80, BAR_H, light=ON, glow=True, cap=(24, 82, 62)),
+                  key(80, BAR_H, light=AMBER, glow=True, cap=(150, 92, 14)), key(80, BAR_H, light=(255, 246, 220), glow=True, cap=LIT)])
+# the number is at the top, below it a picture of the bar: 16 drums x 16 steps, 2 x 2 pixels and one between them. The places are in
+# the key itself, the steps come from a strip with a picture for every pattern of 8 steps (kBarDots1).
+im = Image.open(os.path.join(ASSETS, "bar.png")).convert("RGBA")
+over = Image.new("RGBA", im.size, CLEAR)
+d = ImageDraw.Draw(over)
+for frame in range(1, 5):   # not behind the end
+    for r in range(16):
+        for c in range(16):
+            d.rectangle((17 + 3 * c, frame * BAR_H + 35 + 3 * r, 18 + 3 * c, frame * BAR_H + 36 + 3 * r), fill=(255, 255, 255, 24))
+Image.alpha_composite(im, over).save(os.path.join(ASSETS, "bar.png"))
+im = Image.new("RGBA", (24, 512), CLEAR)
+d = ImageDraw.Draw(im)
+for n in range(256):
+    for c in range(8):
+        if n & 128 >> c:
+            d.rectangle((3 * c, 2 * n, 3 * c + 1, 2 * n + 1), fill=(178, 255, 222, 255))
+im.save(os.path.join(ASSETS, "bardots.png"))
+for i in range(8):
+    tracks.append({"image": "bar.png", "param": "Bar State %d" % (i + 1), "frames": 5, "x": 466 + 86 * (i % 4), "y": 54 + 117 * (i // 4), "w": 80, "h": BAR_H})
+    tracks += [{"image": "bardots.png", "param": "Bar Dots %d" % (32 * i + 2 * r + half + 1), "frames": 256, "x": 483 + 86 * (i % 4) + 24 * half, "y": 89 + 117 * (i // 4) + 3 * r, "w": 24, "h": 2} for r in range(16) for half in range(2)]
 button("prev.png", 64, 44, "<", 28)
 button("next.png", 64, 44, ">", 28)
 button("less.png", 50, 44, "-", 30)
 button("more.png", 50, 44, "+", 28)
 KEYTEXT = 17.75   # all keys of the page TRACKS: as big as the numbers of the bars
-button("paste.png", 128, 72, "PASTE\nBAR", KEYTEXT)
-button("copy.png", 128, 72, "COPY\nBAR", KEYTEXT)
-strip("stepcopy.png", [key(259, 72, "STEP COPY", KEYTEXT), key(259, 72, "STEP COPY", KEYTEXT, ink=ON + (255,), lit=True)])
-tracks.append({"image": "stepcopy.png", "param": "Step Copy", "frames": 2, "x": 1004, "y": 454, "w": 259, "h": 72})
+for i, name in enumerate(("undo", "redo")):   # dark letters: nothing there to undo
+    strip(name + ".png", [key(128, 72, name.upper(), KEYTEXT, ink=(84, 84, 86, 255)), key(128, 72, name.upper(), KEYTEXT)])
+    tracks.append({"image": name + ".png", "param": name.capitalize() + " State", "frames": 2, "x": SIX[1 + i], "y": 544, "w": 128, "h": 72})
+button("paste.png", 90, 72, "PASTE\nBAR", KEYTEXT)
+button("copy.png", 90, 72, "COPY\nBAR", KEYTEXT)
+strip("stepcopy.png", [key(128, 72, "STEP\nCOPY", KEYTEXT), key(128, 72, "STEP\nCOPY", KEYTEXT, ink=ON + (255,), lit=True)])
+tracks.append({"image": "stepcopy.png", "param": "Step Copy", "frames": 2, "x": SIX[4], "y": 462, "w": 128, "h": 72})
 for name, text in (("follow", "FOLLOW"), ("fullvel", "FULL VEL")):
     strip(name + ".png", [key(128, 72, text, KEYTEXT), key(128, 72, text, KEYTEXT, ink=ON + (255,), lit=True)])
-def area(w=814, h=84):
-    """A fine line around the keys that the switch ALL / TRACK works on, and a slightly darker ground."""
-    k = K4
-    im = Image.new("RGBA", (w * k, h * k), CLEAR)
-    outer = rounded(im.size, (0, 0, w * k - 1, h * k - 1), 15 * k)
-    im.paste((0, 0, 0, 70), (0, 0), outer)
-    line = ImageChops.subtract(outer, rounded(im.size, (3 * k // 2, 3 * k // 2, w * k - 1 - 3 * k // 2, h * k - 1 - 3 * k // 2), 27 * k // 2))
-    im.paste((104, 150, 131, 255), (0, 0), line)
-    return im.resize((w, h), Image.LANCZOS)
+def area(light):
+    """A tray sunk into the metal, for all that the key ALL / TRACK works on: speed, swing and the row of keys below.
+    Its edge glows softly: green for one drum, orange for all."""
+    k, W, H = K4, 814, 164
+    size = (W * k, H * k)
+    def shape(d, down=0):   # d = how far inside
+        box = lambda x, y, r: rounded(size, (int((x + d) * k), int((y + d + down) * k), int((W - d) * k) - 1, int((H - d + down) * k) - 1), int((r - d) * k))
+        return ImageChops.lighter(box(354, 0, 15), box(0, 76, 15))
+    im = Image.new("RGBA", size, CLEAR)
+    im.paste((92, 93, 98, 255), (0, 0), shape(0.5, 0.5))                                                # the lower edge catches the light
+    im.paste((3, 3, 4, 255), (0, 0), shape(0.5, -0.5))                                                  # the upper one lies in the shadow
+    ground = shape(1.5)
+    im.paste(shade(size, (9, 9, 10), (19, 19, 21)), (0, 0), ground)
+    halo = ImageChops.multiply(ImageChops.invert(shape(2.5)).filter(ImageFilter.GaussianBlur(5 * k)), ground)   # light that falls into the tray
+    im.paste(light + (255,), (0, 0), halo.point(lambda v: v * 5 // 8))
+    im.paste(tuple(v * 3 // 4 for v in light) + (255,), (0, 0), ImageChops.subtract(ground, shape(2.5)))
+    return im.resize((W, H), Image.LANCZOS)
 
 
-def toggle(right, w=259, h=72):
-    """A small lever of metal in a slot of the housing. What it turns on is hidden below. It leans to the word that is on."""
-    k = K4
-    W, H = w * k, h * k
-    im = Image.new("RGBA", (W, H), CLEAR)
-    im.paste((74, 75, 80, 255), (0, 0), rounded((W, H), (0, k, W - 1, H - 1), 12 * k))                      # the housing
-    im.paste((8, 8, 9, 255), (0, 0), rounded((W, H), (0, 0, W - 1, H - 2 * k), 12 * k))
-    im.paste(shade((W, H), (46, 47, 51), (31, 32, 35)), (0, 0), rounded((W, H), (3 * k, 3 * k, W - 3 * k - 1, H - 5 * k), 10 * k))
-    cx, cy = 121 * k, H // 2 - k
-    pill = lambda x, y, grow=0: rounded((W, H), (cx - (x + grow) * k, cy - (y + grow) * k, cx + (x + grow) * k, cy + (y + grow) * k), (y + grow) * k)
-    # the slot: a bevel that catches the light below, a dark one above, and the depth
-    bevel = Image.new("RGBA", (W, H), (16, 16, 18, 255))
-    bevel.paste(shade((W, 30 * k), (14, 14, 16), (112, 115, 121)), (0, cy - 15 * k))
-    im.paste(bevel, (0, 0), pill(41, 13, 2))
-    hole = Image.new("RGBA", (W, H), (22, 22, 24, 255))
-    hole.paste(shade((W, 26 * k), (1, 1, 2), (25, 26, 28)), (0, cy - 13 * k))
-    im.paste(hole, (0, 0), pill(41, 13))
-    way = 1 if right else -1
-    base, tip = cx + way * 4 * k, cx + way * 29 * k
-    lever = Image.new("L", (W, H), 0)
-    d = ImageDraw.Draw(lever)
-    d.polygon(((base, cy - 5 * k), (tip, cy - 9 * k), (tip, cy + 9 * k), (base, cy + 5 * k)), fill=255)
-    d.ellipse((base - 5 * k, cy - 5 * k, base + 5 * k, cy + 5 * k), fill=255)
-    d.ellipse((tip - 10 * k, cy - 10 * k, tip + 10 * k, cy + 10 * k), fill=255)
-    shadow = ImageChops.offset(lever, 0, 4 * k).filter(ImageFilter.GaussianBlur(3 * k))
-    im.paste((0, 0, 0, 255), (0, 0), ImageChops.multiply(shadow, rounded((W, H), (3 * k, 3 * k, W - 3 * k - 1, H - 5 * k), 10 * k)).point(lambda v: v * 4 // 5))
-    metal = Image.new("RGBA", (W, H), (96, 99, 105, 255))                                                    # round: light from above
-    metal.paste(shade((W, 8 * k), (196, 199, 204), (250, 251, 253)), (0, cy - 10 * k))
-    metal.paste(shade((W, 12 * k), (250, 251, 253), (92, 95, 101)), (0, cy - 2 * k))
-    deep = Image.new("L", (W, H), 0)                                                                         # it comes up out of the dark
-    for n in range(26 * k):
-        ImageDraw.Draw(deep).line((base - way * 6 * k + way * n, 0, base - way * 6 * k + way * n, H), fill=225 - 225 * n // (26 * k))
-    metal.paste((8, 8, 9, 255), (0, 0), deep)
-    im.paste(metal, (0, 0), lever)
-    shine = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(shine).ellipse((tip - 6 * k, cy - 7 * k, tip + 5 * k, cy - 1 * k), fill=200)
-    im.paste((255, 255, 255, 255), (0, 0), shine.filter(ImageFilter.GaussianBlur(3 * k // 2)))
-    for i, (text, x) in enumerate((("ALL", 40), ("TRACK", 212))):
-        letters = Image.new("L", (W, H), 0)
-        ImageDraw.Draw(letters).text((x * k, h * k // 2 - k), text, font=ImageFont.truetype(FONT, 22 * k), fill=255, anchor="mm")
-        on = i == int(right)
-        if on:
-            im.paste(ON + (255,), (0, 0), letters.filter(ImageFilter.GaussianBlur(5 * k)))
-        im.paste((ON if on else (125, 125, 128)) + (255,), (0, 0), letters)
-    return im.resize((w, h), Image.LANCZOS)
-
-
-area().save(os.path.join(ASSETS, "area.png"))
-tracks.append({"image": "area.png", "x": 458, "y": 366, "w": 814, "h": 84})
-halves = [toggle(False), toggle(True)]   # ALL | TRACK
-strip("alltrack.png", halves)
-button("clear.png", 128, 72, "CLEAR\nBAR", KEYTEXT)
-button("clearlocks.png", 128, 72, "CLEAR\nLOCKS", KEYTEXT)
-tracks.append({"image": "clearlocks.png", "x": 866, "y": 372, "w": 128, "h": 72})
+RED, YELLOW, ORANGE = (255, 84, 70), (255, 214, 64), (255, 128, 32)   # muted, soloed, for all drums (red is for recording)
+strip("area.png", [area(ORANGE), area((52, 190, 136))])
+tracks.append({"image": "area.png", "param": "Own Length", "frames": 2, "x": 458, "y": 288, "w": 814, "h": 164})
+strip("alltrack.png", [key(90, 72, "ALL", KEYTEXT + 2, ink=ORANGE + (255,), lit=True), key(90, 72, "TRACK", KEYTEXT + 2, ink=ON + (255,), lit=True)])   # its word says for whom all in the frame works
+strip("live.png", [key(128, 72, "LIVE", KEYTEXT), key(128, 72, "LIVE", KEYTEXT, cap=(176, 34, 34), ink=(255, 255, 255, 255))])
+tracks.append({"image": "live.png", "param": "Live", "frames": 2, "x": SIX[0], "y": 544, "w": 128, "h": 72})
 # The key for the two layers of Q-Links: make_skin.py puts the second picture on the second layer
 button("qlinks1.png", 128, 72, "Q-LINKS\n1 - 16", KEYTEXT)
 strip("qlinks2.png", [key(128, 72, "Q-LINKS\n17 - 32", KEYTEXT, ink=ON + (255,), lit=True)])
-tracks.append({"image": "qlinks1.png", "x": 866, "y": 536, "w": 128, "h": 72})
+tracks.append({"image": "qlinks1.png", "x": SIX[5], "y": 462, "w": 128, "h": 72})
 for name, text in (("keys1", "1 - 16"), ("keys2", "17 - 32"), ("keys3", "LAYOUT"), ("done", "DONE")):   # and at the top of the page Q-LINKS
     button(name + ".png", 150, 54, text, 24)
     strip(name + "_on.png", [key(150, 54, text, 24, ink=ON + (255,), lit=True)])
-button("double.png", 128, 72, "DOUBLE", KEYTEXT)
-RED, YELLOW = (255, 84, 70), (255, 214, 64)   # muted, soloed
+button("double.png", 90, 72, "DOUBLE", KEYTEXT)
 mixes = []
 for state in range(3):   # MUTE | SOLO of the chosen drum
-    im = Image.new("RGBA", (259, 72), CLEAR)
+    im = Image.new("RGBA", (262, 72), CLEAR)
     for i, (text, c) in enumerate((("MUTE", RED), ("SOLO", YELLOW))):
-        im.alpha_composite(key(128, 72, text, KEYTEXT, ink=c + (255,) if state == i + 1 else INK, lit=state == i + 1), (131 * i, 0))
+        im.alpha_composite(key(128, 72, text, KEYTEXT, ink=c + (255,) if state == i + 1 else INK, lit=state == i + 1), (134 * i, 0))
     mixes.append(im)
 strip("mix.png", mixes)
-strip("length.png", [key(128, 72, "LENGTH", KEYTEXT), key(128, 72, "LENGTH", KEYTEXT, cap=(206, 124, 16), ink=(255, 255, 255, 255))])
+# A small display in the frame of a key, for a number. LENGTH is tapped and turned
+def shown(name, w, h, text, lit=False):
+    frames = []
+    for on in (False, True)[:1 + lit]:
+        im = key(w, h).resize((w * K4, h * K4), Image.LANCZOS)
+        im.paste((7, 7, 8, 255), (0, 0), rounded(im.size, (5 * K4, 5 * K4, (w - 5) * K4, (h - 7) * K4), 7 * K4))
+        letters = Image.new("L", im.size, 0)
+        ImageDraw.Draw(letters).text((w * K4 / 2, 19 * K4), text, font=ImageFont.truetype(FONT, 17 * K4), fill=255, anchor="mm")
+        if on:
+            im.paste(ON + (255,), (0, 0), letters.filter(ImageFilter.GaussianBlur(4 * K4)))
+        im.paste((ON if on else (150, 150, 154)) + (255,), (0, 0), letters)
+        frames.append(im.resize((w, h), Image.LANCZOS))
+    strip(name, frames)
+shown("length.png", 90, 72, "LENGTH", True)   # lit: the next pad is the last step
+shown("speed.png", 93, 68, "SPEED")
+shown("swing.png", 93, 68, "SWING")
+shown("bars.png", 166, 72, "BARS")
 for name, text in (("midionly", "MIDI ONLY"), ("classic", "CLASSIC PADS"), ("learn", "LEARN PADS"), ("padsound", "PAD SOUND")):
     strip(name + ".png", [key(246, 54, text, 24), key(246, 54, text, 24, ink=ON + (255,), lit=True)])
+RED_INK = (255, 84, 70, 255)
 RED_CAP, GREEN = dict(cap=(176, 34, 34), ink=(255, 255, 255, 255)), dict(cap=LIT, ink=(255, 255, 255, 255), frame=(84, 232, 172))
-button("create.png", 259, 72, "CREATE PATTERN", KEYTEXT, **GREEN)   # this one and ADD TO SONG build the song
-tracks += [{"image": "prev.png", "x": 820, "y": 266, "w": 64, "h": 44}, {"image": "next.png", "x": 1200, "y": 266, "w": 64, "h": 44}]
-for x, name in ((820, "less"), (990, "more"), (1044, "less"), (1214, "more")):   # speed and swing of the chosen drum
-    tracks.append({"image": name + ".png", "x": x, "y": 316, "w": 50, "h": 44})
-for name, i in (("copy", 0), ("paste", 1), ("alltrack", 2), ("mix", 3), ("follow", 4)):
-    e = {"image": name + ".png", "x": 466 + 269 * (i % 3), "y": 372 + 82 * (i // 3), "w": 259, "h": 72}
-    if i in (0, 1):
-        e["w"] = 128
-    if i == 1:
-        e["x"] = 597   # beside COPY
-    if i == 3:
-        e.update(param="Mix", frames=3)
-    if i in (2, 4):
-        e.update(param="Follow" if i == 4 else "Own Length", frames=2)
-    if i == 4:
-        e["w"] = 128
-        tracks.append({"image": "fullvel.png", "param": "Full Velocity", "frames": 2, "x": 866, "y": 454, "w": 128, "h": 72})
-    tracks.append(e)
-tracks.append({"image": "length.png", "param": "Set Length", "frames": 2, "x": 466, "y": 536, "w": 128, "h": 72})
-tracks.append({"image": "double.png", "x": 597, "y": 536, "w": 128, "h": 72})
-tracks += [{"image": "clear.png", "x": 735, "y": 372, "w": 128, "h": 72}, {"image": "create.png", "x": 1004, "y": 536, "w": 259, "h": 72}]
+# The keys that delete for all drums ask first: "Sure" says which of them is asking
+def asking(name, me, w, h, text, size, **more):
+    strip(name, [key(w, h, "SURE?", size, **RED_CAP) if k == me else key(w, h, text, size, **more) for k in range(5)])
+strip("clearall.png", [key(90, 72, "CLEAR\n" + who, KEYTEXT) for who in ("ALL", "TRACK")] + [key(90, 72, "SURE?", KEYTEXT, **RED_CAP)])
+asking("clear.png", 2, 90, 72, "CLEAR\nBAR", KEYTEXT)
+asking("clearlocks.png", 3, 90, 72, "CLEAR\nLOCKS", KEYTEXT)
+asking("reset.png", 4, 410, 110, "RESET", 40, ink=RED_INK, frame=(150, 44, 40))
+button("create.png", 396, 72, "CREATE PATTERN", KEYTEXT, **GREEN)   # this one and ADD TO SONG build the song
+button("barsprev.png", 80, 72, "<", 30)
+button("barsnext.png", 80, 72, ">", 30)
+button("small_less.png", 54, 68, "-", 32)
+button("small_more.png", 54, 68, "+", 32)
+def put(image, x, y, w, h=72, param=None, frames=1):
+    tracks.append({"image": image + ".png", "x": x, "y": y, "w": w, "h": h, **({"param": param, "frames": frames} if param else {})})
+for image, x, w in (("barsprev", 466, 80), ("bars", 552, 166), ("barsnext", 724, 80)):   # below the bars they turn
+    put(image, x, 288, w)
+for image, x, w in (("small_less", 820, 54), ("speed", 880, 93), ("small_more", 979, 54), ("small_less", 1051, 54), ("swing", 1111, 93), ("small_more", 1210, 54)):
+    put(image, x, 296, w, 68)
+for i, (image, param, frames) in enumerate((("alltrack", "Own Length", 2), ("length", "Set Length", 2), ("double", None, 1), ("copy", None, 1), ("paste", None, 1), ("clear", "Sure", 5), ("clearlocks", "Sure", 5), ("clearall", "Clear Look", 3))):
+    put(image, EIGHT[i], 372, 90, 72, param, frames)
+put("mix", SIX[0], 462, 262, 72, "Mix", 3)
+put("follow", SIX[2], 462, 128, 72, "Follow", 2)
+put("fullvel", SIX[3], 462, 128, 72, "Full Velocity", 2)
+put("create", SIX[3], 544, 396)
+
+# LIVE: the drum list as on TRACKS, the switches, the bar as it runs, the two rows of rates, and what to do
+panel("panel_live.png", [(8, 3, 442, 617), (466, 4, 798, 40), (466, 404, 798, 114)])
+live = [a for a in tracks if a["image"].startswith("track") or a["image"] == "mixof.png"]
+ALARM = dict(cap=(176, 34, 34), ink=(255, 255, 255, 255))
+strip("liveon.png", [key(259, 90, "LIVE", 30), key(259, 90, "LIVE ON", 30, **ALARM)])
+strip("metronome.png", [key(259, 90, "METRONOME", 24), key(259, 90, "METRONOME", 24, ink=ON + (255,), lit=True)])
+button("totracks.png", 259, 90, "< TRACKS", 24)
+live += [{"image": "liveon.png", "param": "Live", "frames": 2, "x": 466, "y": 52, "w": 259, "h": 90}, {"image": "metronome.png", "param": "Live Metronome", "frames": 2, "x": 735, "y": 52, "w": 259, "h": 90},
+         {"image": "totracks.png", "x": 1004, "y": 52, "w": 259, "h": 90}]
+for i in range(16):
+    x = 466 + 50 * i
+    strip("lamp%d.png" % (i + 1), [key(48, 60, str(i + 1), 16), key(48, 60, str(i + 1), 16, cap=LIT, ink=(255, 255, 255, 255))])
+    strip("lamp_on%d.png" % (i + 1), [key(48, 60, str(i + 1), 16, cap=(150, 92, 14), ink=(255, 255, 255, 255))])
+    live += [{"image": "lamp%d.png" % (i + 1), "param": "Step %d" % (i + 1), "frames": 2, "x": x, "y": 150, "w": 48, "h": 60},
+             {"image": "lamp_on%d.png" % (i + 1), "x": x, "y": 150, "w": 48, "h": 60, "visibleWhen": {"param": "Playhead", "choice": str(i + 1)}}]
+for i, text in enumerate(("OFF", "1/4", "1/8", "1/16", "1/32", "1/8 T", "1/16 T")):   # the choices of Quantize and Note Repeat
+    button("rate%d.png" % i, 109, 56, text, 22)
+    button("rate_on%d.png" % i, 109, 56, text, 22, cap=LIT, ink=(255, 255, 255, 255), frame=(84, 232, 172))
+    for param, y in (("Quantize", 248), ("Note Repeat", 340)):
+        live += [{"image": "rate%d.png" % i, "x": 466 + 115 * i, "y": y, "w": 109, "h": 56}, {"image": "rate_on%d.png" % i, "x": 466 + 115 * i, "y": y, "w": 109, "h": 56, "visibleWhen": {"param": param, "choice": text}}]
+for name in ("undo", "redo"):
+    strip("live_%s.png" % name, [key(128, 84, name.upper(), 20, ink=(84, 84, 86, 255)), key(128, 84, name.upper(), 20)])
+button("cleartrack.png", 259, 84, "CLEAR TRACK", 20)
+strip("live_fullvel.png", [key(259, 84, "FULL VEL", 20), key(259, 84, "FULL VEL", 20, ink=ON + (255,), lit=True)])
+live += [{"image": "live_undo.png", "param": "Undo State", "frames": 2, "x": 466, "y": 528, "w": 128, "h": 84}, {"image": "live_redo.png", "param": "Redo State", "frames": 2, "x": 597, "y": 528, "w": 128, "h": 84},
+         {"image": "cleartrack.png", "x": 735, "y": 528, "w": 259, "h": 84}, {"image": "live_fullvel.png", "param": "Full Velocity", "frames": 2, "x": 1004, "y": 528, "w": 259, "h": 84}]
 
 # SOUNDS: the file list, the cursor, and the buttons
 panel("panel_sounds.png", [(19, 95, 854, 512), (359, 42, 510, 50), (893, 284, 368, 44), (1000, 334, 261, 54)])
@@ -438,7 +473,6 @@ for n in range(48):   # one column of the picture: outside Start and End, inside
     frames.append(im.resize((8, 176), Image.LANCZOS))
 strip("column.png", frames)
 records += [{"image": "column.png", "param": "Column %d" % (i + 1), "frames": 48, "x": 481 + 8 * i, "y": 97, "w": 8, "h": 176} for i in range(96)]
-RED_INK = (255, 84, 70, 255)
 strip("rec.png", [key(192, 84, "REC", 32, ink=RED_INK, frame=(150, 44, 40)), key(192, 84, "WAITING", 28, cap=(150, 92, 14), ink=(255, 255, 255, 255)),
                   key(192, 84, "STOP", 32, **RED_CAP), key(192, 84, "STOP NOW", 28, **RED_CAP), key(192, 84, "SAVING", 28)])
 strip("recplay.png", [key(192, 84, "PLAY", 32, ink=ON + (255,), frame=(34, 130, 96)), key(192, 84, "STOP", 32, cap=LIT, ink=(255, 255, 255, 255), frame=(84, 232, 172))])
@@ -446,7 +480,7 @@ strip("recundo.png", [key(192, 84, "UNDO", 30, ink=(84, 84, 86, 255)), key(192, 
 strip("recmonitor.png", [key(204, 60, "MONITOR", 26), key(204, 60, "MONITOR", 26, ink=ON + (255,), lit=True)])
 button("recname.png", 192, 84, "NAME", 30)
 records += [{"image": "recmonitor.png", "param": "Monitor State", "frames": 2, "x": 1046, "y": 545, "w": 204, "h": 60}, {"image": "recname.png", "x": 1072, "y": 288, "w": 192, "h": 84}]
-for x, name, param, n in ((466, "rec", "Record State", 5), (668, "recplay", "Record Plays", 2), (870, "recundo", "Undo State", 3)):
+for x, name, param, n in ((466, "rec", "Record State", 5), (668, "recplay", "Record Plays", 2), (870, "recundo", "Record Undo State", 3)):
     records.append({"image": name + ".png", "param": param, "frames": n, "x": x, "y": 288, "w": 192, "h": 84})
 
 # NAME: a keyboard for the name of the chosen drum's sound; make_skin.py reads the places of its keys from here
@@ -529,9 +563,13 @@ for name, text, x, w, size in (("less", "-", 512, 58, 34), ("more", "+", 670, 58
 place("part_less.png", 740, 404, 58, 72); place("part_more.png", 898, 404, 58, 72)   # its swing
 for i in range(16):
     n = dict(tx=20 if i < 9 else 24, ty=21)
+    lights = []   # while the song plays: from dim to bright, for a drum that is on and one that is solo
+    for shades in (((30, 92, 68), (42, 134, 98), (58, 180, 132), (84, 232, 172), (150, 255, 212)), ((98, 78, 24), (142, 114, 30), (192, 156, 38), (255, 210, 50), (255, 236, 140))):
+        for c, a in zip(shades, (0, .2, .5, .8, 1)):
+            lights.append(Image.blend(key(102, 68, str(i + 1), 23, light=c, at=(84, 20), **n), key(102, 68, str(i + 1), 23, light=c, at=(84, 20), glow=True, **n), a))
     strip("mute%d.png" % (i + 1), [key(102, 68, cap=(27, 27, 29)), key(102, 68, str(i + 1), 23, light=ON, at=(84, 20), glow=True, **n), key(102, 68, str(i + 1), 23, light=(255, 62, 48), at=(84, 20), glow=True, **n),
-                                       key(102, 68, str(i + 1), 23, light=(255, 210, 50), at=(84, 20), glow=True, **n), key(102, 68, str(i + 1), 23, ink=(96, 96, 99, 255), light=(44, 46, 48), at=(84, 20), **n)])
-    place("mute%d.png" % (i + 1), 416 + int(106.6 * (i % 8)), 484 + 72 * (i // 8), 102, 68, param="Mute State %d" % (i + 1), frames=5)
+                                       key(102, 68, str(i + 1), 23, light=(255, 210, 50), at=(84, 20), glow=True, **n), key(102, 68, str(i + 1), 23, ink=(96, 96, 99, 255), light=(44, 46, 48), at=(84, 20), **n)] + lights)
+    place("mute%d.png" % (i + 1), 416 + int(106.6 * (i % 8)), 484 + 72 * (i // 8), 102, 68, param="Mute State %d" % (i + 1), frames=15)
 
 
 # LAYOUT: the 16 places of a layer on top, below them all parameters (in groups, not in the order of their numbers)
@@ -572,6 +610,7 @@ for i, (name, text) in enumerate((("layload", "LOAD MY STANDARD"), ("layfactory"
     strip(name + ".png", [key(410, 62, "SURE?", 24, **RED_CAP) if k == i + 4 else key(410, 62, text, 24) for k in range(6)])
     layout.append({"image": name + ".png", "param": "Ask", "frames": 6, "x": 435 + 418 * i, "y": 558, "w": 410, "h": 62})
 
+panel("panel_reset.png", [(215, 48, 850, 532)])   # RESET, the second page of SETUP
 # SETUP: four fields, each with its controls on top and what they do below
 panel("panel_setup.png", [(x, y, 618, 300) for y in (8, 318) for x in (15, 647)])
 im = Image.open(os.path.join(ASSETS, "panel_setup.png"))
@@ -604,12 +643,11 @@ for i in range(8):
 strip("mod_row.png", [Image.new("RGBA", (918, 54), CLEAR), key(918, 54), key(918, 54, cap=LIT)])
 for i in range(5):
     lfos.append({"image": "mod_row.png", "param": "Mod State %d" % (i + 1), "frames": 3, "x": 341, "y": 111 + 57 * i, "w": 918, "h": 54})
-button("mod_setup.png", 146, 58, "SETUP", 24)
-strip("mod_add.png", [key(270, 58, "ADD CONNECTION", 24, ink=ON + (255,), frame=(34, 130, 96))])
-button("mod_remove.png", 170, 58, "REMOVE", 24)
-button("mod_back.png", 160, 58, "<", 28)
-button("mod_on.png", 160, 58, ">", 28)
-for name, x, w in (("add", 335, 270), ("remove", 610, 170), ("back", 785, 160), ("on", 950, 160), ("setup", 1119, 146)):
+strip("mod_add.png", [key(330, 58, "ADD CONNECTION", 24, **GREEN)])   # as CREATE PATTERN
+button("mod_remove.png", 230, 58, "REMOVE", 24)
+button("mod_back.png", 175, 58, "<", 28)
+button("mod_on.png", 180, 58, ">", 28)
+for name, x, w in (("add", 335, 330), ("remove", 670, 230), ("back", 905, 175), ("on", 1085, 180)):
     lfos.append({"image": "mod_%s.png" % name, "x": x, "y": 410, "w": w, "h": 58})
 
 
@@ -698,6 +736,110 @@ for i, text in enumerate(("DEPTH", "VELOCITY", "TIMING")):
 grooves = [grooves + [t(on) for t in turns] for on in range(3)]
 
 
+# MIXER: 16 channels, twice: for the Q-Links of the volumes and of the sends. PUNCH and COMP are its other two pages.
+MX, MY, MP = 16, 78, 4   # where the first channel is, how far apart they are
+panel("panel_mixer.png", [(MX + MY * i, 6, 74, 516) for i in range(16)])
+im = Image.open(os.path.join(ASSETS, "panel_mixer.png"))
+d = ImageDraw.Draw(im)
+for i in range(16):
+    x = MX + MY * i
+    d.text((x + 37, 22), str(i + 1), font=ImageFont.truetype(FONT, 21), fill=ON + (255,), anchor="mm")
+    d.text((x + 37, 316), "PUNCH", font=ImageFont.truetype(FONT, 15), fill=(150, 150, 154, 255), anchor="mm")
+im.save(os.path.join(ASSETS, "panel_mixer.png"))
+frames = []
+for n in (i * 100 / 76 for i in range(77)):   # a fader: 0 dB is a line at 60 of 66 dB; 77 pictures keep the strip under 16384 px
+    im = Image.new("RGBA", (44 * 2, 212 * 2), CLEAR)
+    d = ImageDraw.Draw(im)
+    for db in (0, -10, -20, -30, -40, -50):
+        y = 390 - (db + 60) / 66 * 356
+        d.line((8, y, 80, y), fill=(150, 152, 156, 255) if db == 0 else (62, 63, 67, 255), width=2)
+    d.rounded_rectangle((38, 24, 50, 400), 6, fill=(4, 4, 5, 255), outline=(70, 71, 76, 255), width=2)
+    y = 390 - n * 3.56
+    if n:
+        d.rounded_rectangle((41, y, 47, 396), 3, fill=(34, 130, 96, 255))
+    d.rounded_rectangle((8, y - 24, 80, y + 24), 9, fill=(8, 8, 9, 255))
+    d.rounded_rectangle((10, y - 22, 78, y + 20), 8, fill=(74, 75, 80, 255))
+    d.rounded_rectangle((12, y - 18, 76, y + 18), 7, fill=(48, 49, 53, 255))
+    d.rounded_rectangle((14, y - 3, 74, y + 3), 3, fill=ON + (255,))
+    frames.append(im.resize((44, 212), Image.LANCZOS))
+strip("mx_fader.png", frames)
+frames = []
+for n in range(25):   # its level, 2 dB each
+    im = Image.new("RGBA", (14, 170), CLEAR)
+    d = ImageDraw.Draw(im)
+    for k in range(24):
+        y = 168 - 7 * k - 5
+        c = (255, 84, 70) if k >= 23 else AMBER if k >= 20 else ON
+        d.rectangle((1, y, 12, y + 4), fill=(c if k < n else tuple(v // 7 + 8 for v in c)) + (255,))
+    frames.append(im)
+strip("mx_meter.png", frames)
+frames = []
+for n in range(101):
+    im = Image.new("RGBA", (66 * 2, 34 * 2), CLEAR)
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((2, 4, 129, 63), 9, fill=(12, 13, 15, 255), outline=(74, 75, 80, 255), width=2)
+    if n:
+        w = 6 + max(10, int(1.2 * n))
+        d.rounded_rectangle((6, 8, w, 59), 6, fill=(24, 112, 84, 255))
+        d.rounded_rectangle((w - 7, 8, w, 59), 3, fill=ON + (255,))
+    frames.append(im.resize((66, 34), Image.LANCZOS))
+strip("mx_send.png", frames)
+strip("mx_comp.png", [key(66, 46, "COMP", 17), key(66, 46, "COMP", 17, ink=ON + (255,), lit=True)])
+strip("mx_mute.png", [key(66, 46, "MUTE", 17), key(66, 46, "MUTE", 17, ink=RED + (255,), lit=True), key(66, 46, "MUTE", 17)])
+strip("mx_solo.png", [key(66, 46, "SOLO", 17), key(66, 46, "SOLO", 17), key(66, 46, "SOLO", 17, ink=YELLOW + (255,), lit=True)])
+channels = []
+for i in range(16):
+    x = MX + MY * i
+    channels += [{"image": "mx_meter.png", "param": "Mix Meter %d" % (i + 1), "frames": 25, "x": x + 54, "y": 87, "w": 14, "h": 170},
+                 {"image": "mx_comp.png", "param": "Mix Comp %d" % (i + 1), "frames": 2, "x": x + 4, "y": 370, "w": 66, "h": 46},
+                 {"image": "mx_mute.png", "param": "Mix Of %d" % (i + 1), "frames": 3, "x": x + 4, "y": 420, "w": 66, "h": 46},
+                 {"image": "mx_solo.png", "param": "Mix Of %d" % (i + 1), "frames": 3, "x": x + 4, "y": 470, "w": 66, "h": 46}]
+turns = []   # the four pages of the button
+MIXKEYS = (("VOLUME", 150), ("PUNCH LEVEL", 200), ("PUNCH CONFIG", 215), ("COMP / LIMIT", 200))
+def mixkeys(on):
+    out, x = [], 16
+    for i, (text, w) in enumerate(MIXKEYS):
+        name = "mx_page%d%s.png" % (i, "_on" if i == on else "")
+        strip(name, [key(w, 72, text, 23, ink=ON + (255,) if i == on else INK, lit=i == on)])
+        out.append({"image": name, "x": x, "y": 540, "w": w, "h": 72})
+        x += w + 8
+    return out
+# PUNCH: 12 knobs, four and four as the Q-Links; COMP: the compressor and the limiter
+def titled(name, windows, titles):
+    panel(name, windows)
+    im = Image.open(os.path.join(ASSETS, name))
+    d = ImageDraw.Draw(im)
+    for x, y, text, size, color in titles:
+        d.text((x, y), text, font=ImageFont.truetype(FONT, size), fill=color + (255,), anchor="lm")
+    im.save(os.path.join(ASSETS, name))
+WHITE, SOFT = (236, 236, 238), (156, 156, 160)
+PUNCHES = (("ATTACK", "the first hit"), ("SUSTAIN", "how it rings out"), ("BOOM", "deep tone below"), ("BOOM TUNE", "its pitch"), ("SHACK", "noise on top"), ("SHIFT", "moves all tones"), ("SPACE", "small room"), ("ROOM SIZE", "how large"),
+           ("COMPRESS", "dense, even"), ("SATURATE", "warm to dirty"), ("MORE", "louder, no peaks"), ("OUTPUT", "after all this"))
+titled("panel_punch.png", [(16 + 314 * (i % 4), 6 + 174 * (i // 4), 306, 168) for i in range(12)],
+       [t for i, (a, b) in enumerate(PUNCHES) for t in ((34 + 314 * (i % 4), 28 + 174 * (i // 4), a, 22, ON), (34 + 314 * (i % 4), 154 + 174 * (i // 4), b, 18, SOFT))])
+COMPS = ("THRESHOLD", "RATIO", "ATTACK", "RELEASE", "MAKE-UP", "MIX", "SIDECHAIN", "FREQUENCY")
+titled("panel_comp.png", [(16, 6, 924, 516), (948, 6, 316, 516)],
+       [(36, 34, "COMPRESSOR", 27, ON), (968, 34, "LIMITER", 27, ON), (36, 96, "WORKS BY", 18, SOFT), (968, 96, "WORKS BY", 18, SOFT), (968, 146, "GAIN", 20, WHITE), (968, 306, "CEILING", 20, WHITE)]
+       + [(36 + 226 * (i % 4), 146 + 160 * (i // 4), a, 20, WHITE) for i, a in enumerate(COMPS)]
+       + [(36, 464, "SIDECHAIN: the mix itself or one drum pushes the others down, as a kick does.", 19, SOFT), (36, 492, "FREQUENCY: it listens only there. COMP on a channel: off = this drum stays as it is.", 19, SOFT),
+          (968, 464, "The last thing before the", 19, SOFT), (968, 492, "output. Nothing gets louder.", 19, SOFT)])
+strip("mx_on.png", [key(110, 50, "OFF", 23), key(110, 50, "ON", 23, cap=LIT, ink=(255, 255, 255, 255), frame=(84, 232, 172))])
+def cuts(w):
+    out = []
+    for n in range(25):
+        im = Image.new("RGBA", (w, 18), CLEAR)
+        d = ImageDraw.Draw(im)
+        step = w / 24
+        for k in range(24):
+            d.rectangle((int(k * step), 1, int((k + 1) * step) - 3, 16), fill=(AMBER if k < n else (38, 32, 22)) + (255,))
+        out.append(im)
+    return out
+strip("mx_cut.png", cuts(790))
+strip("mx_cut2.png", cuts(170))
+comps = [{"image": "mx_on.png", "param": "Comp", "frames": 2, "x": 814, "y": 14, "w": 110, "h": 50}, {"image": "mx_on.png", "param": "Limiter", "frames": 2, "x": 1138, "y": 14, "w": 110, "h": 50},
+         {"image": "mx_cut.png", "param": "Comp Meter", "frames": 25, "x": 134, "y": 87, "w": 790, "h": 18}, {"image": "mx_cut2.png", "param": "Limiter Meter", "frames": 25, "x": 1078, "y": 87, "w": 170, "h": 18}]
+
+
 def knobs(*names):
     return ["empty" if n is None else {"param": n, "widget": w} for n, w in names]
 
@@ -705,6 +847,7 @@ def knobs(*names):
 K, W, NONE = "knob", "switch", (None, None)
 ui = {"kit": {"accent": "ff3fcf98"}, "qlinkGroups": "rows", "pages": [
     {"name": "TRACKS", "background": "panel_tracks.png", "controls": [], "art": tracks},
+    {"name": "LIVE", "background": "panel_live.png", "controls": [], "art": live},
     {"name": "SONG", "background": "panel_song.png", "controls": [], "art": song},
     # Two layers of 16 Q-Links, each with the parameter that the user put there; make_skin.py adds the knobs
     {"name": "Q-LINKS", "background": "panel.png", "controls": [], "art": keys("keys1_on.png", "keys2.png", "keys3.png")},
@@ -723,9 +866,14 @@ ui = {"kit": {"accent": "ff3fcf98"}, "qlinkGroups": "rows", "pages": [
     {"name": "SETUP", "background": "panel_setup.png", "controls": knobs(("Master", K), ("Restart", K), ("Count-In", W), NONE, NONE, ("Pad Lights", W), NONE, ("MIDI Out", W)),
      "art": [{"image": "midionly.png", "param": "MIDI Only", "frames": 2, "x": 974, "y": 372, "w": 246, "h": 54}, {"image": "classic.png", "param": "Classic Pads", "frames": 2, "x": 974, "y": 430, "w": 246, "h": 54},
              {"image": "padsound.png", "param": "Pad Sound", "frames": 2, "x": 362, "y": 415, "w": 246, "h": 54}, {"image": "learn.png", "param": "Learn Pads", "frames": 2, "x": 667, "y": 91, "w": 246, "h": 54}]},
+    {"name": "RESET", "background": "panel_reset.png", "controls": [], "art": [{"image": "reset.png", "param": "Sure", "frames": 5, "x": 435, "y": 430, "w": 410, "h": 110}]},
     {"name": "GROOVE", "background": "panel_groove.png", "controls": [], "art": grooves[0]},
     {"name": "GROOVE 2", "background": "panel_groove.png", "controls": [], "art": grooves[1]},
     {"name": "GROOVE 3", "background": "panel_groove.png", "controls": [], "art": grooves[2]},
+    {"name": "MIXER", "background": "panel_mixer.png", "controls": [], "art": channels + mixkeys(0)},
+    {"name": "MIXER 2", "background": "panel_mixer.png", "controls": [], "art": channels + mixkeys(1)},
+    {"name": "PUNCH", "background": "panel_punch.png", "controls": [], "art": mixkeys(2)},
+    {"name": "COMP", "background": "panel_comp.png", "controls": [], "art": comps + mixkeys(3)},
     {"name": "GR NAME", "background": "panel_name.png", "controls": [], "art": pattern_names},
 ]}
 json.dump(ui, open(os.path.join(HERE, "ui.json"), "w"), indent=1)

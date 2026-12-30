@@ -74,7 +74,8 @@ inline void makeKick(Sound& s)
 }
 
 // Loads what `src` describes. Not for the audio thread. Returns nullptr if the file is missing or can't be used.
-inline Sound* loadSound(const Source& src)
+struct LastWav { std::string path; dsp::WavData wav; };   // the pads of a chopped sample share one file: it is read once
+inline Sound* loadSound(const Source& src, LastWav* last = nullptr)
 {
     Sound* s = new Sound();
     if (src.path.empty()) return s;
@@ -82,11 +83,16 @@ inline Sound* loadSound(const Source& src)
     else
     {
         struct stat st;
-        dsp::WavData w;
+        LastWav own;
+        LastWav& from = last ? *last : own;
+        dsp::WavData& w = from.wav;
+        const bool same = !from.path.empty() && from.path == src.path;
+        if (!same) { from.path.clear(); w = dsp::WavData(); }
         // The MPC keeps its memory locked, so very long files are refused: 60 MB is about 3 minutes of 24-bit stereo.
-        if (stat(src.path.c_str(), &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > (60 << 20) || !dsp::loadWav(src.path, w)
-            || w.numFrames() < 1 || !(w.sampleRate >= 1000.0 && w.sampleRate <= 400000.0))
+        if (!same && (stat(src.path.c_str(), &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > (60 << 20) || !dsp::loadWav(src.path, w)
+            || w.numFrames() < 1 || !(w.sampleRate >= 1000.0 && w.sampleRate <= 400000.0)))
         { delete s; return nullptr; }
+        from.path = src.path;
         s->rate = w.sampleRate;
         size_t a = 0, b = w.numFrames();
         if (src.end > src.start && src.start >= 0 && src.start < (double)b) { a = (size_t)src.start; b = (size_t)std::min((double)b, src.end); }

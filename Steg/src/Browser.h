@@ -47,7 +47,7 @@ public:
 
     static constexpr const char* kAll = ":expansions";   // no folder: the expansions of all drives in one list, as the MPC shows them
 
-    void open(const std::string& path)
+    void open(const std::string& path, const std::string& from = "")   // from: the folder the user comes out of; the cursor goes there
     {
         std::vector<Entry> list;
         if (path.empty()) list = roots();
@@ -71,6 +71,9 @@ public:
         }
         std::lock_guard<std::mutex> g(m_);
         path_ = path; list_.swap(list); top_ = 0; sel_ = -1; open_ = !path.empty();   // the drives keep their order
+        if (!from.empty())
+            for (size_t i = 0; i < list_.size(); ++i)
+                if (list_[i].kind == Folder && list_[i].path == from) { sel_ = (int)i; top_ = sel_ / kRows * kRows; break; }
         if (path == kAll || path.empty()) fromAll_ = path == kAll;
         for (const Entry& e : list_) if (e.kind == Folder) titles_[e.path] = e.name;
     }
@@ -110,10 +113,10 @@ public:
         }
         if (p.empty()) return;
         if (p == kAll) return;
-        if (all) for (const Drive& d : drives()) if (p.substr(0, p.rfind('/')) == d.path + "/Expansions") { open(kAll); return; }
-        for (const Entry& r : roots()) if (r.path == p) { open(""); return; }
+        if (all) for (const Drive& d : drives()) if (p.substr(0, p.rfind('/')) == d.path + "/Expansions") { open(kAll, p); return; }
+        for (const Entry& r : roots()) if (r.path == p) { open("", p); return; }
         const size_t s = p.rfind('/');
-        open(s == std::string::npos || s == 0 ? std::string() : p.substr(0, s));
+        open(s == std::string::npos || s == 0 ? std::string() : p.substr(0, s), p);
     }
     void page(int d)
     {

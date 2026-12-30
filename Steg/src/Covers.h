@@ -15,6 +15,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <cctype>
+#include <dirent.h>
 #include <fstream>
 #include <mutex>
 #include <sstream>
@@ -43,7 +45,7 @@ public:
     {
         std::lock_guard<std::mutex> g(m_);
         read();
-        for (size_t i = 0; i < items_.size(); ++i) if (items_[i].folder == folder) return items_[i].run != run_ && items_[i].good ? (int)i + 1 : 0;
+        for (size_t i = 0; i < items_.size(); ++i) if (items_[i].folder == folder) return items_[i].shown ? (int)i + 1 : 0;
         return 0;
     }
     // Loader thread: these expansions are in the list now.
@@ -61,7 +63,9 @@ public:
         {
             if (!changed_) return 0;
             changed_ = false;
-            return write() ? 2 : 0;
+            const bool news = news_;
+            news_ = false;
+            return write() && news ? 2 : 0;
         }
         const std::string f = todo_.back();
         todo_.pop_back();
@@ -71,24 +75,51 @@ public:
         const long long stamp = !file.empty() && stat(file.c_str(), &st) == 0 ? (long long)st.st_mtime ^ (long long)st.st_size << 20 : 0;
         size_t at = 0;
         while (at < items_.size() && items_[at].folder != f) ++at;
-        if (at < items_.size() ? items_[at].stamp == stamp : stamp == 0) return 1;   // nothing new
+        if (at == items_.size())   // the same expansion, but its drive has another name today
+        {
+            auto last = [](const std::string& p) { return p.substr(p.find_last_of('/') + 1); };
+            struct stat s;
+            for (size_t i = 0; i < items_.size() && at == items_.size(); ++i)
+                if (last(items_[i].folder) == last(f) && stat(items_[i].folder.c_str(), &s) != 0) { items_[i].folder = f; changed_ = true; at = i; }
+        }
+        const bool again = at < items_.size() && !items_[at].good && stamp != 0 && items_[at].run != run_;   // it failed in an earlier run: once more
+        if (at < items_.size() ? items_[at].stamp == stamp && !again : stamp == 0) return 1;   // nothing new
         if (at == items_.size() && at >= kFrames - 1)   // full: the place of an expansion that is gone
         {
             for (at = 0; at < items_.size() && stat(items_[at].folder.c_str(), &st) == 0; ) ++at;
             if (at == items_.size()) return 1;
         }
         if (at == items_.size()) items_.push_back({});
-        items_[at] = {f, run_, stamp, draw(file, (int)at + 1)};
+        // What the MPC has read stays on the page until it restarts, and a picture that can't be read now does not wipe the old one.
+        Item& i = items_[at];
+        const bool mine = i.folder == f && i.good;
+        uint8_t* const place = &strip_[(at + 1) * kSize * kSize * 4];
+        const std::vector<uint8_t> was(place, place + kSize * kSize * 4);
+        const bool good = draw(file, (int)at + 1);
+        if (mine && !good) { std::copy(was.begin(), was.end(), place); return 1; }
+        const bool same = mine && std::equal(was.begin(), was.end(), place);
+        i = {f, same ? i.run : run_, stamp, good, mine && i.shown};
         changed_ = true;
+        news_ = news_ || !same;
         return 1;
     }
 
 #ifndef STEG_TEST
 private:
 #endif
-    struct Item { std::string folder, run; long long stamp = 0; bool good = false; };
+    struct Item { std::string folder, run; long long stamp = 0; bool good = false, shown = false; };   // shown: the MPC has read a picture for it
 
     static std::string& dir() { static std::string d = mpc::pluginFolder().empty() ? std::string() : mpc::pluginFolder() + "/Plugin Skins"; return d; }
+    static std::string& home()   // the folder "Steg" beside "VST2 Plugins", as for the user's own Q-Link layout
+    {
+        static std::string h = [] {
+            const std::string p = mpc::pluginFolder(), in = "/VST2 Plugins";
+            const size_t cut = p.find_last_of('/');
+            const std::string up = cut == std::string::npos ? std::string() : p.substr(0, cut);
+            return up.size() > in.size() && up.compare(up.size() - in.size(), in.size(), in) == 0 ? up.substr(0, up.size() - in.size()) + "/Steg" : std::string();
+        }();
+        return h;
+    }
     static std::string thisRun()   // the same as long as the MPC's program runs
     {
         std::string boot, stat;
@@ -106,8 +137,29 @@ private:
         if (!bytes(folder + "/Expansion.xml", x, 1 << 16, true)) return {};
         const size_t a = x.find("<img>"), b = a == std::string::npos ? a : x.find("</img>", a);
         if (b == std::string::npos || b == a + 5) return {};
-        const std::string n = x.substr(a + 5, b - a - 5);
-        return n[0] == '/' || n.find("..") != std::string::npos ? std::string() : folder + "/" + n;
+        std::string n = x.substr(a + 5, b - a - 5);
+        for (size_t p = 0; (p = n.find("&amp;", p)) != std::string::npos; ++p) n.replace(p, 5, "&");
+        const char* const blank = " \t\r\n";
+        n = n.find_first_not_of(blank) == std::string::npos ? std::string() : n.substr(n.find_first_not_of(blank), n.find_last_not_of(blank) - n.find_first_not_of(blank) + 1);
+        const std::string full = folder + "/" + n;
+        struct stat st;
+        if (!n.empty() && n[0] != '/' && n.find("..") == std::string::npos && stat(full.c_str(), &st) == 0) return full;
+        // not there under that name: the only picture beside Expansion.xml
+        std::string only;
+        if (DIR* d = opendir(folder.c_str()))
+        {
+            int count = 0;
+            while (const dirent* e = readdir(d))
+            {
+                const std::string f = e->d_name;
+                std::string end = f.substr(f.size() - std::min<size_t>(f.size(), 5));
+                for (char& c : end) c = (char)std::tolower((unsigned char)c);
+                if (f[0] != '.' && (end == ".jpeg" || (end.size() > 4 && (end.substr(1) == ".jpg" || end.substr(1) == ".png")))) { only = folder + "/" + f; ++count; }
+            }
+            closedir(d);
+            if (count != 1) only.clear();
+        }
+        return only;
     }
     static bool bytes(const std::string& file, std::string& out, size_t most, bool part = false)
     {
@@ -147,23 +199,55 @@ private:
         if (ready_) return;
         ready_ = true;
         run_ = thisRun();
-        std::string data;
-        if (dir().empty() || !bytes(dir() + "/covers.png", data, 16u << 20)) return;
+        if (dir().empty()) return;
+        std::string png, list;
+        const bool there = load(dir(), strip_, items_, png);
+        auto any = [](const std::vector<Item>& l) { return std::any_of(l.begin(), l.end(), [](const Item& i) { return i.good; }); };
+        if (!home().empty())
+        {
+            std::vector<uint8_t> strip; std::vector<Item> items; std::string kept;
+            const bool copy = load(home(), strip, items, kept) && any(items);
+            if (copy && !any(items_))   // an update brought an empty strip along: back with the pictures, before the MPC shows a page
+            {
+                if (put(dir() + "/covers.png", kept) && bytes(home() + "/covers.txt", list, 1u << 20) && put(dir() + "/covers.txt", list)) { strip_.swap(strip); items_.swap(items); }
+            }
+            else if (!copy && there && any(items_)) keep(png);
+        }
+        for (Item& i : items_) i.shown = i.good && i.run != run_;
+    }
+    static bool load(const std::string& from, std::vector<uint8_t>& strip, std::vector<Item>& items, std::string& data)
+    {
+        if (!bytes(from + "/covers.png", data, 16u << 20)) return false;
         int w = 0, h = 0, n = 0;
         uint8_t* p = stbi_load_from_memory((const uint8_t*)data.data(), (int)data.size(), &w, &h, &n, 4);
         const bool fits = p && w == kSize && h == kSize * kFrames;
-        if (fits) strip_.assign(p, p + (size_t)w * h * 4);
+        if (fits) strip.assign(p, p + (size_t)w * h * 4);
         if (p) stbi_image_free(p);
-        if (!fits) return;
-        std::ifstream f(dir() + "/covers.txt");
+        if (!fits) return false;
+        std::ifstream f(from + "/covers.txt");
         std::string line;
-        while (items_.size() < kFrames - 1 && std::getline(f, line))
+        while (items.size() < kFrames - 1 && std::getline(f, line))
         {
             std::istringstream s(line);
             Item i;
             if (!(s >> i.run >> i.stamp >> i.good) || s.get() != ' ' || !std::getline(s, i.folder) || i.folder.empty()) break;
-            items_.push_back(i);
+            const auto at = strip.begin() + (long)((items.size() + 1) * kSize * kSize * 4);
+            if (i.good && std::all_of(at, at + kSize * kSize * 4, [](uint8_t v) { return v == 0; })) { i.good = false; i.stamp = -1; }   // an update brought an empty strip along and left the list: draw it again
+            items.push_back(i);
         }
+        return true;
+    }
+    void keep(const std::string& png)   // a copy beside the folder "VST2 Plugins", where an update leaves it alone
+    {
+        if (home().empty()) return;
+        ::mkdir(home().c_str(), 0755);   // fails if it is there, which is fine
+        if (put(home() + "/covers.png", png)) put(home() + "/covers.txt", lines());
+    }
+    std::string lines() const
+    {
+        std::ostringstream t;
+        for (const Item& i : items_) t << i.run << ' ' << i.stamp << ' ' << i.good << ' ' << i.folder << '\n';
+        return t.str();
     }
     static bool put(const std::string& file, const std::string& data)   // the old file stays until the new one is complete
     {
@@ -178,9 +262,10 @@ private:
     }
     bool write()
     {
-        std::ostringstream t;
-        for (const Item& i : items_) t << i.run << ' ' << i.stamp << ' ' << i.good << ' ' << i.folder << '\n';
-        return put(dir() + "/covers.png", png(strip_, kSize, kSize * kFrames)) && put(dir() + "/covers.txt", t.str());
+        const std::string all = png(strip_, kSize, kSize * kFrames);
+        if (!put(dir() + "/covers.png", all) || !put(dir() + "/covers.txt", lines())) return false;
+        keep(all);
+        return true;
     }
     static std::string png(const std::vector<uint8_t>& rgba, int w, int h)   // not packed: small enough, and nothing to go wrong
     {
@@ -210,7 +295,7 @@ private:
     }
 
     std::mutex m_;
-    bool ready_ = false, changed_ = false;
+    bool ready_ = false, changed_ = false, news_ = false;   // news: not only the list has changed
     std::string run_;
     std::vector<uint8_t> strip_;
     std::vector<Item> items_;            // in the order of their places, from 1

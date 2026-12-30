@@ -13,9 +13,15 @@
 
 namespace stretch
 {
-static constexpr int kChoices = 8;
-inline const char* const* names() { static const char* const n[kChoices] = {"OFF", "1/2 BEAT", "1 BEAT", "2 BEATS", "3 BEATS", "1 BAR", "2 BARS", "4 BARS"}; return n; }
-inline double beats(int choice) { static const double b[kChoices] = {0, 0.5, 1, 2, 3, 4, 8, 16}; return b[std::max(0, std::min(choice, kChoices - 1))]; }
+static constexpr int kChoices = 10, kOldTop = 7;   // up to 1.1.6 the longest was 4 BARS, choice 7
+inline const char* const* names() { static const char* const n[kChoices] = {"OFF", "1/2 BEAT", "1 BEAT", "2 BEATS", "3 BEATS", "1 BAR", "2 BARS", "4 BARS", "8 BARS", "16 BARS"}; return n; }
+inline double beats(int choice) { static const double b[kChoices] = {0, 0.5, 1, 2, 3, 4, 8, 16, 32, 64}; return b[std::max(0, std::min(choice, kChoices - 1))]; }
+
+// Projects and beats keep a choice as a part of the longest one. In those that have nothing longer than 4 BARS this stays as it
+// was up to 1.1.6, so that both can read them.
+inline int choiceOf(float n, int top = kChoices - 1) { return (int)std::lround(std::max(0.0f, std::min(n, 1.0f)) * (float)top); }
+inline float fromOld(float n) { return (float)choiceOf(n, kOldTop) / (float)(kChoices - 1); }
+inline float toOld(float n) { return (float)std::min(choiceOf(n), kOldTop) / (float)kOldTop; }
 
 struct Key
 {
@@ -115,7 +121,8 @@ template <typename Stop> std::unique_ptr<Sound> make(const Sound& all, const Key
     s.flush(rest, (int)after);
     for (int c = 0; c < channels; ++c)
     {
-        made[c]->assign(b[c].begin() + (long)after, b[c].end());
+        b[c].erase(b[c].begin(), b[c].begin() + (long)after);   // no second copy: 16 bars are long
+        *made[c] = std::move(b[c]);
         for (float& v : *made[c]) if (!(std::fabs(v) < 8.0f)) v = 0.0f;
     }
     // Stretching softens attacks. So each one is put back as it was in the sample, from 20 ms before it to 50 ms after it.

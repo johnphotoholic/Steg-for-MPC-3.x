@@ -1,5 +1,45 @@
 # Changes
 
+## 1.2.0 (December 2026)
+
+1.1.3 to 1.1.9 were not published. Everything here is new since 1.1.2.
+
+New:
+
+- **LIVE: play the steps in.** The LIVE key on TRACKS opens a page of its own. Switch LIVE on, and Steg runs, even without PLAY. Any pad plays the chosen drum and sets a step where Steg is, with the velocity of the hit. With a metronome, QUANTIZE from 1/4 to 1/32 and triplets, or OFF for your own timing. UNDO takes back a whole take.
+- **NOTE REPEAT on the LIVE page:** hold a pad, and the hits go on at the rate you choose. What is faster than the steps becomes ratchets.
+- **MIXER:** a page with 16 faders, SOLO and MUTE, and three effects on the way out. **PUNCH** is a drum effect with a send for each drum: attack, sustain, boom, shack, shift, space, compress, saturate and more. The **compressor** can listen to one drum (sidechain) or to one frequency, and each drum can be left out. The **limiter** is last.
+- **UNDO and REDO** on TRACKS, up to 64 steps, for nearly everything in Steg.
+- **The bar keys on TRACKS show their steps:** a small picture of all 16 drums and 16 steps, so you find the bar with the fill at a glance.
+- **Every pattern has its own groove.** CREATE PATTERN and UPDATE store the groove with the steps: velocity, timing, Amount and the depth of each drum. EDIT brings it back to the page GROOVE, and the song plays each pattern with its own.
+- **An LFO can move another LFO:** its speed, depth, phase, shape or offset. The LFOs come after the drums in Drum / LFO on the page LFO.
+- **SONG shows which drums play:** while the song plays, the light in the key of each drum softly lights up with its hits, so you know what to mute or solo.
+- **TRACKS and LIVE show the active groove** at the top right.
+- **Stretch up to 8 and 16 bars.** On a Q-Link, each value has the same share of the turn.
+- **More kits load:** the kits of expansions that come with the MPC, such as Lo-Fi Breeze, and kits whose pads play pieces of one long sample. If a kit is copy-protected or unknown, the message says so.
+- **RESET** on the second page of SETUP makes Steg as new.
+- Every key looks pushed in for a moment when you tap it.
+
+Changed:
+
+- **8 buttons below the screen:** TRACKS, SONG, SOUNDS, Q-LINKS, LFO, GROOVE, MIXER, SETUP. SETUP has a button of its own again. The MPC scrolls with < and >.
+- **TRACKS** is tidier. It shows 8 bars at once, with the arrows for the next 8 right below them. The heart monitor and the logo line up with the bars. LIVE, UNDO and REDO stand beside CREATE PATTERN, and the key Q-LINKS beside STEP COPY.
+- **ALL / TRACK** is a key now instead of a lever, and a new Steg starts with TRACK: what you do is for the chosen drum. Everything that follows the key lies in one tray with a glowing edge, green for TRACK, orange for ALL. Projects keep their setting. When you switch to ALL, the longest drum sets the length for all.
+- **LENGTH** shows the number of steps: tap it and turn the main encoder. Hitting a pad as the last step still works.
+- **CLEAR TRACK / CLEAR ALL** is a new key in the tray: all bars of the chosen drum, or of all 16, with length, speed and swing. It asks first. With ALL, so do CLEAR BAR and CLEAR LOCKS.
+- **CLEAR BAR** only clears the bar. Speed and swing stay.
+- **PAD SOUND is on in a new Steg** and after RESET: you hear a drum when you set its steps. Projects keep the setting they were saved with. Only projects from 1.0.6 and older, which had no PAD SOUND yet, open with it on.
+- **Q-Links:** Probability and Condition are now in the first layer, on 3 and 4. Attack and Decay moved to 19 and 20. Your own layout and saved projects stay as they are. In an existing project, FACTORY LAYOUT brings the new one.
+- **SOUNDS:** FOLDER UP goes back to the folder you came from, no longer to the top of the list.
+
+Fixed:
+
+- What you do with ALL is still there when you go back to TRACK, for example a bar pasted behind the end of a drum.
+- **Pictures of expansions stay after an update:** Steg keeps a copy in the folder "Steg" beside "VST2 Plugins" and puts it back. The update to this version itself may still need a second restart of the MPC, because there is no copy yet.
+- A picture no longer disappears because its file was changed, can't be read for a moment, or its drive has another name.
+
+Projects from 1.1.2 sound as before: their patterns get the groove of the project, and the mixer changes nothing until you use it. Before you go back to an older version, keep a copy of your project. 1.1.2 plays all patterns with one groove again and knows no mixer, a connection from LFO to LFO moves drum 16 there, and a project with a Stretch of 8 or 16 bars doesn't open in it.
+
 ## 1.1.2 (29 December 2026)
 
 1.1.1 was not published. Everything here is new since 1.1.0.

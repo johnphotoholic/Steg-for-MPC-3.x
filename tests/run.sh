@@ -14,5 +14,8 @@ ulimit -s 262144   # the test keeps many plugins on the stack
 g++ -std=c++17 "$HERE/../Steg/tests/test_beats.cpp" -o "$T/beats"
 bad=0
 "$T/beats" || bad=1
-for part in timing midi song lfo steps layout new rec sounds beats; do "$T/steps" $part || bad=1; done
+for part in timing midi song lfo steps layout new rec sounds beats mixer undo live; do "$T/steps" $part || bad=1; done
+# Steg and Steg Send together, as build.sh made them for this computer
+g++ -std=c++17 -w -Iframework "$HERE/../Steg Send/tests/both_plugins.cpp" -pthread -ldl -o "$T/both"
+"$T/both" plugins/Steg/build/native/steg.so "plugins/Steg Send/build/native/steg-send.so" "$HERE/../Steg/tests/state-0.2.0.bin" || bad=1
 [ $bad = 0 ] && echo "All tests passed" || { echo "SOME TESTS FAILED"; exit 1; }

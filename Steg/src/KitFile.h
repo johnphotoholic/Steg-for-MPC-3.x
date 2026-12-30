@@ -11,8 +11,10 @@
 #include "mpc_resources.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -25,6 +27,7 @@ struct Pad
     std::string sample, file;      // the sample's name, and its file name (JSON form)
     float tune = 0.0f, gain = 1.0f, pan = 0.5f;
     double start = 0, end = 0;     // frames; end <= start = the whole sample
+    int slice = 128;               // 0-127 = this slice of the sample, its place is in the WAV file; 128, 129 = start and end above
     bool reverse = false;
     int group = 0;                 // mute group, 0 = none
 };
@@ -33,19 +36,29 @@ struct Pad
 class Inflate
 {
 public:
+    static bool isGzip(const std::vector<uint8_t>& d, size_t p = 0) { return p + 18 <= d.size() && d[p] == 0x1F && d[p + 1] == 0x8B && d[p + 2] == 8; }
     static bool gunzip(const std::vector<uint8_t>& d, std::vector<uint8_t>& out, size_t maxOut)
     {
-        if (d.size() < 18 || d[0] != 0x1F || d[1] != 0x8B || d[2] != 8) return false;
-        const int fl = d[3];
-        size_t p = 10;
-        if (fl & 4) { if (p + 2 > d.size()) return false; p += 2 + (d[p] | (size_t)d[p + 1] << 8); }
-        for (int bit : {8, 16})
-            if (fl & bit) { while (p < d.size() && d[p]) ++p; ++p; }
-        if (fl & 2) p += 2;
-        if (p >= d.size()) return false;
-        Inflate z(d, p, out, maxOut);
-        return z.run();
+        if (!isGzip(d)) return false;
+        for (size_t start = 0; isGzip(d, start);)   // a file can be several gzip pieces in a row, which belong together (RFC 1952)
+        {
+            const int fl = d[start + 3];
+            size_t p = start + 10;
+            if (fl & 4) { if (p + 2 > d.size()) return false; p += 2 + (d[p] | (size_t)d[p + 1] << 8); }
+            for (int bit : {8, 16})
+                if (fl & bit) { while (p < d.size() && d[p]) ++p; ++p; }
+            if (fl & 2) p += 2;
+            if (p >= d.size()) return start > 0;
+            const size_t had = out.size();
+            Inflate z(d, p, out, maxOut);
+            if (!z.run()) { if (start == 0) return false; out.resize(had); break; }   // what stands behind the first piece may be anything
+            start = z.pos_ + 8;   // behind its check sum and length
+        }
+        return true;
     }
+    // the same data with the short header of zlib, which the MPC reads too
+    static bool isZlib(const std::vector<uint8_t>& d) { return d.size() > 8 && (d[0] & 0x0F) == 8 && d[0] <= 0x78 && !(d[1] & 0x20) && ((d[0] << 8) | d[1]) % 31 == 0; }
+    static bool unzlib(const std::vector<uint8_t>& d, std::vector<uint8_t>& out, size_t maxOut) { Inflate z(d, 2, out, maxOut); return z.run(); }
 
 private:
     struct Huff { uint16_t count[16] = {}, symbol[288] = {}; };
@@ -367,6 +380,7 @@ private:
         else if (f == "velocityStart") l.v0 = (int)sane(n, 0, 127, 0);
         else if (f == "velocityEnd") l.v1 = (int)sane(n, 0, 127, 127);
         else if (f == "direction") l.p.reverse = n == 1;
+        else if (f == "sliceIndex") l.p.slice = (int)sane(n, 0, 129, 128);
     }
 };
 
@@ -391,11 +405,17 @@ inline double num(const std::string& s, const char* name, double def)
 }
 inline bool isTrue(const std::string& v) { return v == "True" || v == "true" || v == "1"; }
 
+inline bool isDrum(const std::string& x, size_t at)   // the type of a program, in capitals or not
+{
+    std::string v = x.substr(at, 5);
+    for (char& c : v) c = (char)std::tolower((unsigned char)c);
+    return v == "drum\"" || v == "clip\"";
+}
 inline bool parseXml(const std::string& x, Pad* pads, std::string& why)
 {
     const size_t t = x.find("<Program type=\"");
     if (t == std::string::npos) { why = "NOT A PROGRAM FILE"; return false; }
-    if (x.compare(t + 15, 5, "Drum\"") != 0 && x.compare(t + 15, 5, "Clip\"") != 0) { why = "NOT A DRUM KIT"; return false; }
+    if (!isDrum(x, t + 15)) { why = "NOT A DRUM KIT"; return false; }
     for (size_t p = t; (p = x.find("<Instrument number=\"", p)) != std::string::npos;)
     {
         const size_t end = x.find("</Instrument>", p);
@@ -431,6 +451,7 @@ inline bool parseXml(const std::string& x, Pad* pads, std::string& why)
                 y.v1 = (int)sane(num(l, "VelEnd", 127), 0, 127, 127);
                 y.p.start = num(l, "SliceStart", 0); y.p.end = num(l, "SliceEnd", 0);
                 y.p.reverse = num(l, "Direction", 0) == 1;
+                y.p.slice = (int)sane(num(l, "SliceIndex", 128), 0, 129, 128);
                 in.layers.push_back(y);
                 q = le;
             }
@@ -441,41 +462,163 @@ inline bool parseXml(const std::string& x, Pad* pads, std::string& why)
     return true;
 }
 
+// ---- slices: a chopped sample keeps its cuts in the WAV file, in the chunk "atem" (JSON), older ones in "slic" (mpc-sdk, wav-metadata) ----
+class AtemSlice : public JsonWalk
+{
+public:
+    AtemSlice(const char* b, const char* e, int n) : JsonWalk(b, e), name_("Slice " + std::to_string(n)) {}
+    double start = -1, end = -1;
+private:
+    void scalar(const std::vector<std::string>& path, const std::string& v) override
+    {
+        if (path.size() < 2 || path[path.size() - 2] != name_) return;
+        if (path.back() == "Start") start = std::atof(v.c_str());
+        else if (path.back() == "End") end = std::atof(v.c_str());
+    }
+    std::string name_;
+};
+inline bool sliceOf(const std::string& wav, int n, double& start, double& end)
+{
+    std::FILE* f = std::fopen(wav.c_str(), "rb");
+    if (!f) return false;
+    uint8_t h[12];
+    double a = -1, b = -1;
+    if (std::fread(h, 1, 12, f) == 12 && std::memcmp(h, "RIFF", 4) == 0 && std::memcmp(h + 8, "WAVE", 4) == 0)
+        for (int chunk = 0; chunk < 64 && std::fread(h, 1, 8, f) == 8; ++chunk)
+        {
+            const uint32_t size = h[4] | (uint32_t)h[5] << 8 | (uint32_t)h[6] << 16 | (uint32_t)h[7] << 24;
+            const long next = std::ftell(f) + (long)size + (long)(size & 1);
+            const bool atem = std::memcmp(h, "atem", 4) == 0;
+            if ((atem || std::memcmp(h, "slic", 4) == 0) && size >= 6 && size < (1u << 20))
+            {
+                std::vector<uint8_t> d(size);
+                if (std::fread(d.data(), 1, size, f) != size) break;
+                if (atem)
+                {
+                    const char* t = reinterpret_cast<const char*>(d.data());
+                    AtemSlice s(t, t + size, n);
+                    if (s.run() && s.end > s.start && s.start >= 0) { a = s.start; b = s.end; break; }
+                }
+                else if (6 + 14 * (size_t)(n + 1) <= size)
+                {
+                    const auto u32 = [&](size_t p) { return (double)(d[p] | (uint32_t)d[p + 1] << 8 | (uint32_t)d[p + 2] << 16 | (uint32_t)d[p + 3] << 24); };
+                    const size_t p = 6 + 14 * (size_t)n;
+                    if (n < u32(2) && u32(p + 4) > u32(p)) { a = u32(p); b = u32(p + 4); }
+                }
+            }
+            if (size > 0x7FFFFFF0u || std::fseek(f, next, SEEK_SET) != 0) break;
+        }
+    std::fclose(f);
+    if (b <= a) return false;
+    start = a; end = b;
+    return true;
+}
+
+// Reads the file and unpacks it. MPC 3 packs its programs with gzip but also opens them as plain text, so both are read here,
+// with or without a byte order mark. `at` is where the document starts: the header lines of MPC 3 stand before the JSON.
+// Expansions tied to a licence can hold their files in a wrapped form that only the MPC opens (mpc-sdk, formats/expansions).
+// Steg leaves those alone. The reason names the first bytes, so that someone can report a form that is merely unknown.
+enum Form { None, Xml, Json };
+inline Form open(const std::string& path, std::vector<uint8_t>& text, size_t& at, std::string& why)
+{
+    std::vector<uint8_t> raw;
+    at = 0;
+    if (!mpc::readFile(path, raw)) { why = "CAN'T OPEN THE KIT'S FILE"; return None; }
+    if (raw.size() < 8) { why = "THE KIT'S FILE IS EMPTY"; return None; }
+    if (raw.size() > (64u << 20)) { why = "THE KIT'S FILE IS TOO BIG"; return None; }
+    const char* step = "F";   // where reading ended, for the message: the file as it is, unpacked, behind the header
+    for (int level = 0; level < 3; ++level)   // packed again inside: unpack that too
+    {
+        const bool gz = Inflate::isGzip(raw);
+        if (!gz && !Inflate::isZlib(raw)) break;
+        text.clear();
+        if (!(gz ? Inflate::gunzip(raw, text, 128u << 20) : Inflate::unzlib(raw, text, 128u << 20)))
+        {
+            if (gz) { why = level ? "KIT'S INNER PART IS DAMAGED" : "THE KIT'S FILE IS DAMAGED"; return None; }
+            break;   // two bytes that only looked like zlib
+        }
+        raw.swap(text);
+        step = "U";
+    }
+    text.swap(raw);
+    raw.clear();
+    if (text.empty()) { why = "THE KIT'S FILE IS EMPTY"; return None; }
+    if (text.size() > 3 && ((text[0] == 0xFF && text[1] == 0xFE) || (text[0] == 0xFE && text[1] == 0xFF)))   // text with two bytes for each letter
+    {
+        const size_t lo = text[0] == 0xFF ? 0 : 1;
+        std::vector<uint8_t> one;
+        one.reserve(text.size() / 2);
+        for (size_t i = 2; i + 1 < text.size(); i += 2)
+        {
+            const uint32_t c = text[i + lo] | (uint32_t)text[i + 1 - lo] << 8;
+            if (c < 0x80) one.push_back((uint8_t)c);
+            else if (c < 0x800) { one.push_back((uint8_t)(0xC0 | c >> 6)); one.push_back((uint8_t)(0x80 | (c & 63))); }
+            else { one.push_back((uint8_t)(0xE0 | c >> 12)); one.push_back((uint8_t)(0x80 | (c >> 6 & 63))); one.push_back((uint8_t)(0x80 | (c & 63))); }
+        }
+        text.swap(one);
+    }
+    size_t p = text.size() > 3 && text[0] == 0xEF && text[1] == 0xBB && text[2] == 0xBF ? 3 : 0;
+    const auto blank = [&](size_t i) { return text[i] == ' ' || text[i] == '\n' || text[i] == '\r' || text[i] == '\t'; };
+    // the document starts at the first line that begins with a bracket; MPC 3 has five header lines before it
+    for (int line = 0; line < 12; ++line)
+    {
+        while (p < text.size() && blank(p)) ++p;
+        if (p >= text.size()) break;
+        if (text[p] == '<') { at = p; return Xml; }
+        if (text[p] == '{') { at = p; return Json; }
+        size_t n = 0;
+        while (p < text.size() && text[p] != '\n' && text[p] != '\r' && ++n < 256 && text[p] >= 32 && text[p] < 127) ++p;
+        if (p >= text.size() || (text[p] != '\n' && text[p] != '\r')) break;   // not text
+    }
+    p = 0;
+    if (text.size() > 5 && std::memcmp(text.data(), "ACVS", 4) == 0 && blank(4))   // MPC 3's header is there, but no JSON follows
+    {
+        for (int word = 0; word < 5; ++word) { while (p < text.size() && !blank(p)) ++p; if (word < 4) while (p < text.size() && blank(p)) ++p; }
+        if (p < text.size()) { ++p; step = "H"; }   // one line end, what follows can be anything
+        else p = 0;
+    }
+    std::string first;   // readable text as it is, else the first bytes as numbers
+    for (size_t i = p; i < text.size() && i < p + 12 && text[i] > 32 && text[i] < 127; ++i) first += (char)text[i];
+    if (first.size() < 6)
+    {
+        first.clear();
+        char hex[8];
+        for (size_t i = p; i < text.size() && i < p + 4; ++i) { std::snprintf(hex, sizeof hex, i > p ? " %02X" : "%02X", text[i]); first += hex; }
+    }
+    why = std::string("KIT PROTECTED? ") + step + " " + first;
+    return None;
+}
+
 // What a program file is, for the list: 1 = drum kit, 0 = something else (an instrument), -1 = can't be read.
 inline int kindOf(const std::string& path)
 {
-    std::vector<uint8_t> raw, text;
-    if (!mpc::readFile(path, raw) || raw.size() < 8 || raw.size() > (64u << 20)) return -1;
-    if (raw[0] == '<')
-    {
-        const std::string x(raw.begin(), raw.begin() + (long)std::min(raw.size(), (size_t)65536));
-        const size_t t = x.find("<Program type=\"");
-        return t == std::string::npos ? -1 : x.compare(t + 15, 5, "Drum\"") == 0 || x.compare(t + 15, 5, "Clip\"") == 0;
-    }
-    if (!Inflate::gunzip(raw, text, 128u << 20)) return -1;
-    size_t p = 0;
-    for (int line = 0; line < 5; ++line) { while (p < text.size() && text[p] != '\n') ++p; ++p; }
-    if (p >= text.size()) return -1;
+    std::vector<uint8_t> text;
+    std::string why;
+    size_t at = 0;
+    const Form f = open(path, text, at, why);
+    if (f == None) return -1;
     const char* b = reinterpret_cast<const char*>(text.data());
-    JsonKit j(b + p, b + text.size());
+    if (f == Xml)
+    {
+        const std::string x(b + at, b + std::min(text.size(), at + 65536));
+        const size_t t = x.find("<Program type=\"");
+        return t == std::string::npos ? -1 : isDrum(x, t + 15);
+    }
+    JsonKit j(b + at, b + text.size());
     return !j.run() || j.type < 0 ? -1 : j.type == 0;
 }
 
 // Reads the program at `path`. Pads without a sample have an empty `sample`.
 inline bool load(const std::string& path, Pad* pads, std::string& why)
 {
-    std::vector<uint8_t> raw;
-    why = "CAN'T READ THIS KIT";
-    if (!mpc::readFile(path, raw) || raw.size() < 8 || raw.size() > (64u << 20)) return false;
-    if (raw[0] == '<') return parseXml(std::string(raw.begin(), raw.end()), pads, why);
     std::vector<uint8_t> text;
-    if (!Inflate::gunzip(raw, text, 128u << 20)) return false;
-    size_t p = 0;
-    for (int line = 0; line < 5; ++line) { while (p < text.size() && text[p] != '\n') ++p; ++p; }
-    if (p >= text.size()) return false;
+    size_t at = 0;
+    const Form f = open(path, text, at, why);
+    if (f == None) return false;
     const char* b = reinterpret_cast<const char*>(text.data());
-    JsonKit j(b + p, b + text.size());
-    if (!j.run()) return false;
+    if (f == Xml) return parseXml(std::string(b + at, b + text.size()), pads, why);
+    JsonKit j(b + at, b + text.size());
+    if (!j.run()) { why = "THE KIT'S FILE IS DAMAGED"; return false; }
     if (j.type != 0) { why = "NOT A DRUM KIT"; return false; }
     for (int i = 0; i < 16; ++i) pads[i] = finish(j.inst[i]);
     return true;

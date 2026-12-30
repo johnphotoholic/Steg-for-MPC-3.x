@@ -1,4 +1,4 @@
-Steg 1.1.2 and Steg Send 1.1.2 - plugins for Akai MPC standalone
+Steg 1.2.0 and Steg Send 1.2.0 - plugins for Akai MPC standalone
 by yourmind music
 ========================================================================
 
@@ -37,7 +37,7 @@ TO UNINSTALL
 ------------
 
 Delete the two "yourmind music - VST - Steg" folders from "VST2 Plugins". If there is a folder "Steg"
-beside "VST2 Plugins", it holds your own recordings, beats, grooves and Q-Link layout. Delete it only if
+beside "VST2 Plugins", it holds your own recordings, beats, grooves and Q-Link layout, and a copy of the expansion pictures. Delete it only if
 you don't need them.
 
 PLEASE READ

@@ -7,6 +7,7 @@
 // It sits on an audio track with the input to record from, or on any other track, to record that one.
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -143,6 +144,51 @@ struct Take
     explicit Take(double rate) : l((size_t)(rate * kSeconds)), r(l.size()), peak(new std::atomic<float>[l.size() / kPart + 1]) {}
     size_t size() const { return l.size(); }
 };
+
+inline float peakOf(const float* l, const float* r, uint32_t n)   // r may be nullptr
+{
+    float top = 0.0f;
+    for (uint32_t i = 0; i < n; ++i) top = std::max(top, std::max(std::fabs(l[i]), r ? std::fabs(r[i]) : 0.0f));
+    return top;
+}
+
+// A limiter for a finished recording: it knows what comes, so it turns down 5 ms ahead of a peak and nothing gets past it.
+// Both channels alike. What is below `top` and not next to a peak stays bit for bit.
+inline void holdPeaks(float* l, float* r, uint32_t n, float top, double rate)
+{
+    const uint32_t ahead = std::max(1u, (uint32_t)(0.005 * rate));
+    const float back = 1.0f - (float)std::exp(-1.0 / (0.08 * rate));
+    std::vector<float> g(n, 1.0f);
+    float e = 1.0f;
+    for (uint32_t i = 0; i < n; ++i)   // what is needed at each place, let go slowly
+    {
+        const float a = std::max(std::fabs(l[i]), std::fabs(r[i])), need = a > top ? top / a : 1.0f;
+        e += (1.0f - e) * back;
+        if (e > 0.99999f) e = 1.0f;
+        if (need < e) e = need;
+        g[i] = e;
+    }
+    // The lowest of this and the next `ahead` places, then the mean of the last `ahead` of those: a smooth way down that is there in time.
+    std::vector<uint32_t> q(ahead + 2);
+    std::vector<float> low(n);
+    size_t first = 0, count = 0;
+    for (uint32_t i = n; i-- > 0;)
+    {
+        while (count && g[q[(first + count - 1) % q.size()]] >= g[i]) --count;
+        q[(first + count) % q.size()] = i; ++count;
+        while (q[first] > i + ahead) { first = (first + 1) % q.size(); --count; }
+        low[i] = g[q[first]];
+    }
+    double sum = ahead;   // of 1 - before the beginning nothing was turned down
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        sum += (double)low[i] - (i >= ahead ? (double)low[i - ahead] : 1.0);
+        const float a = std::max(std::fabs(l[i]), std::fabs(r[i]));
+        float x = sum > ahead - 1e-4 ? 1.0f : (float)(sum / ahead);
+        if (a * x > top) x = top / a;   // a peak in the very first moments
+        l[i] *= x; r[i] *= x;
+    }
+}
 
 // A WAV file with 24 bits. First under another name, so that there is never half a file. r may be nullptr (mono).
 inline bool writeWav24(const std::string& path, const float* l, const float* r, uint32_t frames, uint32_t rate)

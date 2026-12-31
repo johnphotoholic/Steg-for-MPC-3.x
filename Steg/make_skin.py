@@ -85,6 +85,7 @@ if not any(r["key"] == "Parameter %d" % P["kTrack"] for r in rs):   # makes the 
     rs.append({"key": "Parameter %d" % P["kTrack"], "value": ["T%d" % i for i in range(1, 17)]})
 rs.append({"key": "Parameter %d" % P["kLayLayer"], "value": ["1 - 16", "17 - 32"]})
 rs.append({"key": "Parameter %d" % P["kAuScope"], "value": ["PATTERN", "SONG"]})
+rs.append({"key": "Parameter %d" % P["kAuAdd"], "value": ["CURVES", "ADD"]})
 RATES = ["OFF", "1/4", "1/8", "1/16", "1/32", "1/8 T", "1/16 T"]
 rs += [{"key": "Parameter %d" % P[k], "value": RATES} for k in ("kLiveGrid", "kLiveRepeat")]
 
@@ -123,7 +124,7 @@ t += [label(P["kInfo"], 482, 4, 770, 40, 28), label(P["kHereText"], 752, 4, 500,
 for i in range(16):
     t += [label(P["kName1"] + i, 72, 8 + 38 * i, 306, 35, 24), label(P["kLenOf1"] + i, 314, 8 + 38 * i, 120, 35, 24, "ffffffff", "right")]
 t += [label(0, 468, 214, 500, 34, 24, GREY, text="QUANTIZE  (Q-Link 2)"), label(0, 468, 306, 500, 34, 24, GREY, text="NOTE REPEAT  (Q-Link 1)")]
-for i, line in enumerate(("Choose a drum on the left and switch LIVE on. Steg runs, even without PLAY.", "Tap on any pad: each hit sets a step where Steg is now. Q-Link 3: metronome volume.",
+for i, line in enumerate(("Choose a track on the left and switch LIVE on. Steg runs, even without PLAY.", "Tap on any pad: each hit sets a step where Steg is now. Q-Link 3: metronome volume.",
                           "QUANTIZE pulls the hits to the grid. OFF keeps your own timing.", "NOTE REPEAT: hold a pad, and the hits go on at this rate.")):
     t.append(label(0, 484, 408 + 26 * i, 768, 28, 23, "ffd0d0d4", text=line))
 t.append(focus_list("liveList", P["kTrackWheel"], 10, 4, 438, 613, [("Tap%d" % (i + 1), 1, 1, 3 + 38 * i, 38) for i in range(16)], [("Enter Pressed", "Toggle Switch", "Press")],
@@ -182,7 +183,7 @@ for i, text in enumerate(("Your own beats, grooves and recordings stay, and so d
 t.append(touch(P["kReset"], 435, 430, 410, 110))
 
 t = tabs["M GROUPS"]
-t.append(label(0, 23, 4, 1240, 38, 25, "ffd0d0d4", text="Choose a group, then tap its drums. A drum cuts off the others in its group."))
+t.append(label(0, 23, 4, 1240, 38, 25, "ffd0d0d4", text="Choose a group, then tap its tracks. A track cuts off the others in its group."))
 t += [label(P["kInfo"], 1000, 4, 261, 38, 25, GREY, "right")]
 for i in range(16):
     x, y = 23 + 310 * (i % 4), 150 + 100 * (i // 4)
@@ -202,9 +203,9 @@ def small(kind, w):   # a knob for the narrow fields of this page
         elif name == "focus":
             e["bounds"]["bounds"] = "0 0 %d 107" % w
     parts.append({"key": kind + " %d" % w, "value": c})
-def dial(k, kind, w, x, y):
+def dial(k, kind, w, x, y, h=107):
     small(kind, w) if not any(d["key"] == kind + " %d" % w for d in parts) else None
-    e = entry(k, kind + " %d" % w, {"version": 1, "handleName": "Data"}, P[k], (x, y, w, 107))
+    e = entry(k, kind + " %d" % w, {"version": 1, "handleName": "Data"}, P[k], (x, y, w, h))
     e["bounds"].update(acceptsHWFocus="Yes", showWhenDataModelInvalid="Hide")
     return e
 t += [label(P["kLfoTitle"], 35, 112, 100, 38, 28, GREY), label(P["kInfo"], 135, 112, 172, 38, 22, "ffd0d0d4", "right")]
@@ -217,8 +218,7 @@ for i in range(5):
     y = 111 + 57 * i
     t += [label(P["kModFrom1"] + i, 362, y, 90, 52, 27), label(P["kModTo1"] + i, 470, y, 510, 52, 27), label(P["kModBy1"] + i, 980, y, 258, 52, 27, align="right")]
 t.append(focus_list("modList", P["kModWheel"], 335, 106, 930, 299, [("Row%d" % (i + 1), 1, 1, 5 + 57 * i, 57) for i in range(5)], (), [("Row%d" % (i + 1), P["kModRow1"] + i) for i in range(5)]))
-t += [touch(P[k], x, 410, w, 58) for k, x, w in (("kModAdd", 335, 258), ("kModRemove", 601, 170), ("kModPrev", 779, 112), ("kModNext", 899, 112))]
-t.append(layer(1, 1019, 410, 246, 58, 3))   # AUTO
+t += [touch(P[k], x, 410, w, 58) for k, x, w in (("kModAdd", 335, 380), ("kModRemove", 723, 270), ("kModPrev", 1001, 128), ("kModNext", 1137, 128))]
 
 t = tabs["RECORD"]
 def place(t, name, x, y):   # a control of the SDK, with the keys lying on it
@@ -228,17 +228,37 @@ def place(t, name, x, y):   # a control of the SDK, with the keys lying on it
         c["bounds"]["bounds"] = "%d %d %d %d" % (cx + x - was[0][0], cy + y - was[0][1], cw, ch)
 for name, x, y in (("Input", 478, 504), ("Starts", 762, 504)):
     place(t, name, x, y)
-t += [dial(k, "knobBi" if k == "kRecGain" else "knobUni", 190, 480 + 196 * i, 392) for i, k in enumerate(("kStart", "kEnd", "kStretch", "kRecGain"))]
+for name in ("uni", "bi"):   # the SDK's knobs smaller, picture by picture: the MPC draws a strip at its own size
+    strip = Image.open(os.path.join(SRC, "knob_%s.png" % name)).convert("RGBA")
+    w, n = strip.width, strip.height // strip.width
+    small_strip = Image.new("RGBA", (56, 56 * n))
+    for i in range(n):
+        small_strip.paste(strip.crop((0, w * i, w, w * i + w)).resize((56, 56), Image.LANCZOS), (0, 56 * i))
+    small_strip.save(os.path.join(OUT, "rec_knob_%s.png" % name))
+RECS = ("kStart", "kEnd", "kFadeIn", "kFadeOut", "kStretch", "kRecGain")
+for kind in ("knobUni", "knobBi"):   # six in a row: the name above the knob, the value below it
+    small(kind, 128)
+    for e in parts[-1]["value"]["componentsData"]:
+        name = e["componentData"]["name"]
+        e["bounds"]["bounds"] = {"name": "0 0 128 28", "value": "0 83 128 32", "focus": "0 0 128 115"}.get(name, "36 27 56 56")
+        if name in ("name", "value"):
+            e["componentData"]["data"]["textStyle"]["justification"] = "horizontallyCentred verticallyCentred"
+        elif name == "knob":
+            e["componentData"]["data"]["filmStrip"] = "rec_knob_%s.png" % kind[4:].lower()
+        elif name == "focus":
+            e["componentData"]["data"]["backgroundInset"] = 1.0   # around the name and the value
+t += [dial(k, "knobBi" if k == "kRecGain" else "knobUni", 128, 474 + 131 * i, 388, 115) for i, k in enumerate(RECS)]
 t += [label(P["kTrackText"], 482, 4, 330, 40, 28), label(P["kRecText"], 780, 4, 470, 40, 25, "ff8fe8c4", "right")]
-t.append(label(0, 1050, 508, 200, 34, 24, "ffa0a0a4", text="Hear the input"))
+t += [label(0, 1050, 508, 96, 34, 24, "ffa0a0a4", text="Listen"), label(0, 1156, 508, 96, 34, 24, "ffa0a0a4", text="Gain")]
 for i in range(16):
     y = 8 + 38 * i
     t += [label(P["kName1"] + i, 72, y, 350, 35, 24)]
 t.append(focus_list("recList", P["kTrackWheel"], 10, 4, 438, 613, [("Tap%d" % (i + 1), 1, 1, 3 + 38 * i, 38) for i in range(16)], [("Enter Pressed", "Toggle Switch", "Press")],
                     [("Tap%d" % (i + 1), P["kTrackTap1"] + i) for i in range(16)] + [("Press", P["kRec"])]))
-rename = layer(3, 1072, 288, 192, 84, 4)
+rename = layer(3, 1147, 288, 117, 84, 4)
 t.append(rename)
-t += [touch(P["kRec"], 466, 288, 192, 84), touch(P["kRecPlay"], 668, 288, 192, 84), touch(P["kRecUndo"], 870, 288, 192, 84), touch(P["kRecMonitor"], 1046, 545, 204, 60)]
+t += [touch(P["kRec"], 466, 288, 150, 84), touch(P["kRecPlay"], 622, 288, 150, 84), touch(P["kRecCrop"], 778, 288, 117, 84), touch(P["kRecNorm"], 901, 288, 117, 84), touch(P["kRecUndo"], 1024, 288, 117, 84),
+      touch(P["kRecMonitor"], 1046, 545, 100, 60), touch(P["kRecAuto"], 1152, 545, 100, 60)]
 
 t = tabs["SONG"]
 t += [label(0, 23, 4, 210, 38, 27, "ffffffff", text="PATTERNS"), label(P["kSongText"], 424, 4, 660, 38, 26), label(0, 573, 406, 94, 30, 22, GREY, "centre", "LENGTH"), label(P["kPartBars"], 573, 435, 94, 36, 22, align="centre"),
@@ -330,7 +350,7 @@ AX, AY, AW, AH = 396, 92, 864, 280   # as in make_ui.py
 pulled("autoDraw", "au_clear.png", 54, 288, "Vertical", frames=2)
 t = tabs["AUTO"]
 t += [label(0, 24, 8, 180, 36, 24, GREY, text="AUTOMATION"), label(P["kAuCount"], 236, 8, 122, 36, 21, "ff9a9a9e", "right"), label(P["kAuTitle"], 400, 6, 480, 36, 25), label(P["kAuValue"], 860, 6, 396, 36, 24, "ffd6d6da", "right"),
-      label(P["kAuText"], 16, 392, 252, 58, 18, "ffd0d0d4", "centre"), label(P["kAuWhere"], 944, 425, 208, 28, 20, align="centre")]
+      label(P["kAuText"], 16, 392, 348, 58, 18, "ffd0d0d4", "centre"), label(P["kAuWhere"], 944, 425, 208, 28, 20, align="centre")]
 for i in range(5):
     y = 48 + 66 * i
     t += [label(P["kAuName1"] + i, 76, y + 4, 168, 30, 22), label(P["kAuWho1"] + i, 76, y + 30, 168, 26, 18, "ffb4c8be")]
@@ -342,40 +362,46 @@ for i in range(10):   # a line has two parts: its light, and the rest
     e["componentData"]["name"] = ("line %d" if i % 2 else "light %d") % (i // 2 + 1)
     e["handle remapping"]["map"] = [{"key": "Data", "value": ("Row%d" if i % 2 else "On%d") % (i // 2 + 1)}]
     next(d["value"]["componentsData"] for d in parts if d["key"] == "autoList").append(e)
-t += [layer(0, 284, 390, 88, 62, 3), layer(2, 8, 462, 178, 72, 3), touch(P["kAuScope"], 384, 399, 212, 62, 0, 2), touch(P["kAuScope"], 604, 399, 212, 62, 1, 2)]
+t += [touch(P["kAuAdd"], 8, 462, 178, 72, 1, 2), touch(P["kAuScope"], 384, 399, 212, 62, 0, 2), touch(P["kAuScope"], 604, 399, 212, 62, 1, 2)]
 t += [touch(P[k], x, y, w, h) for k, x, y, w, h in (("kAuLearn", 194, 462, 178, 72), ("kAuClear", 8, 544, 178, 72), ("kAuRemove", 194, 544, 178, 72), ("kAuPrev", 828, 399, 104, 62), ("kAuZoom", 938, 399, 220, 62), ("kAuNext", 1164, 399, 104, 62),
                                                     ("kAuRec", 384, 470, 212, 72), ("kAuCountIn", 604, 470, 212, 72), ("kAuPass", 828, 470, 216, 72), ("kAuSmooth", 1052, 470, 216, 72), ("kUndo", 384, 548, 212, 72), ("kRedo", 604, 548, 212, 72),
                                                     ("kAuCopy", 828, 548, 216, 72), ("kAuPaste", 1052, 548, 216, 72))]
 t = tabs["ADD"]
-t += [label(0, 26, 10, 260, 36, 25, GREY, text="ADD A CURVE"), label(P["kAuAddText"], 300, 10, 750, 36, 25, align="right"), layer(1, 1078, 4, 190, 50, 3)]
-t += [label(P["kMxName1"] + i, 48 + 152 * (i // 8), 134 + 61 * (i % 8), 100, 55, 20) for i in range(16)]
+t += [label(0, 26, 10, 260, 36, 25, GREY, text="ADD A CURVE"), label(P["kAuAddText"], 300, 10, 750, 36, 25, align="right"), touch(P["kAuAdd"], 1078, 4, 190, 50, 0, 2)]
+t += [label(P["kMxName1"] + i, 48 + 152 * (i // 8), 196 + 53 * (i % 8), 100, 48, 20) for i in range(16)]
 t += [label(P["kAuPickText1"] + i, 326 + 238 * (i % 4), 134 + 69 * (i // 4), 224, 62, 23, align="centre") for i in range(28)]
-drumTaps = focus_list("autoDrums", P["kTrackWheel"], 4, 130, 308, 492, [], (), [("Tap%d" % (i + 1), P["kTrackTap1"] + i) for i in range(16)])
+drumTaps = focus_list("autoDrums", P["kTrackWheel"], 4, 192, 308, 430, [], (), [("Tap%d" % (i + 1), P["kAuTrack1"] + i) for i in range(16)])
 for i in range(16):
-    e = touch(0, 4 + 152 * (i // 8), 4 + 61 * (i % 8), 146, 57)
+    e = touch(0, 4 + 152 * (i // 8), 4 + 53 * (i % 8), 146, 50)
     e["componentData"]["name"] = "drum %d" % (i + 1)
     e["handle remapping"]["map"] = [{"key": "Data", "value": "Tap%d" % (i + 1)}]
     next(d["value"]["componentsData"] for d in parts if d["key"] == "autoDrums").append(e)
 t.append(drumTaps)
+t += [touch(P["kAuAll"], 8, 134, 146, 58), touch(P["kAuSeveral"], 160, 134, 146, 58)]
 t += [touch(P["kAuCat1"] + i, 8 + 212 * i, 62, 204, 62) for i in range(6)] + [touch(P["kAuPick1"] + i, 322 + 238 * (i % 4), 134 + 69 * (i // 4), 232, 64) for i in range(28)]
 
 # MIXER: VOLUME and PUNCH LEVEL show the same 16 channels, PUNCH and COMP the two effects
-def mixkeys():
+def mixkeys(level=False):   # level: with PUNCH ALL
     out, x = [], 16
     for i, w in enumerate((150, 200, 215, 200)):
         out.append(layer(i, x, 540, w, 72, 4))
         x += w + 8
-    return out + [label(P["kMxText"], 836, 556, 428, 40, 24, GREY, "right")]
+    out.append(label(P["kMxText"], 1244, 600, 8, 8, 8, GREY))   # empty. The MPC asks for it, so Steg knows that the page is on the screen
+    return out + [pull("mxAll", P["kMxAll"], 812, 540, 210, 72)] if level else out
 pulled("mxFader", "mx_fader.png", 44, 212, "Vertical", frames=77)
-pulled("mxSend", "mx_send.png", 66, 34, "Horizontal", 17)
+pulled("mxSend", "mx_none.png", 66, 34, "Horizontal", frames=2)
+pulled("mxAll", "mx_all.png", 210, 72, "Horizontal", 24)
+next(e for e in parts[-1]["value"]["componentsData"] if e["componentData"]["type"] == "Label")["bounds"]["bounds"] = "112 4 88 34"
 for name in ("MIXER", "MIXER 2"):
     t = tabs[name]
     for i in range(16):
         x = 16 + 78 * i
         t += [label(P["kMxName1"] + i, x, 34, 74, 28, 18, "ffd0d0d4", "centre"), label(P["kMxVol1"] + i, x, 278, 74, 28, 19, align="centre"),
+              # The text belongs to Punch Shown: the MPC reads a text again only when its own value changes, and PUNCH ALL leaves the 16 levels alone.
+              label(P["kMxPunch1"] + i, x + 4, 330, 66, 34, 17, align="centre"),
               pull("mxFader", P["kMxVol1"] + i, x + 5, 66, 44, 212), pull("mxSend", P["kMxSend1"] + i, x + 4, 330, 66, 34),
               touch(P["kMxComp1"] + i, x + 4, 370, 66, 46), touch(P["kMxMute1"] + i, x + 4, 420, 66, 46), touch(P["kMxSolo1"] + i, x + 4, 470, 66, 46)]
-    t += mixkeys()
+    t += mixkeys(name == "MIXER 2")
 def plain(k, kind, w, x, y):   # a knob with only its value: the name is on the page
     name = "%s value %d" % (kind, w)
     if not any(d["key"] == name for d in parts):
@@ -411,9 +437,9 @@ fields = ((15, 8, "PLAYING", "kInfo", ("Restart", "Back to step 1 after this man
            ("Sends", "In a Return of the mixer, add the effect"), ("", "Steg Send, one for each send you use.")),
           (647, 8, "PADS", "kLightInfo", ("Learn Pads", "Wrong steps? Tap it, hit pads 1 to 16."), ("Pad Lights", "They work while Steg is on the screen.")),
           (15, 318, "COUNT-IN, PAD SOUND", None, ("Count-In", "Set it like your MPC: when you record,"),
-           ("", "Steg waits until the count-in is over."), ("Pad Sound", "Hear the drum when you set a step.")),
+           ("", "Steg waits until the count-in is over."), ("Pad Sound", "Hear the track when you set a step.")),
           (647, 318, "MIDI OUT", "kMidiInfo", ("First", "On the other track, set the MIDI input to"),
-           ("", "Steg MIDI Out and choose the drum's channel."), ("Pads", "CH 10 plays the wrong pads? CLASSIC PADS.")))
+           ("", "Steg MIDI Out and choose the track's channel."), ("Pads", "CH 10 plays the wrong pads? CLASSIC PADS.")))
 for x, y, title, live, *lines in fields:
     t.append(label(0, x + 20, y + 8, 130 if live else 400, 36, 27, GREY, text=title))
     if live:
@@ -448,7 +474,7 @@ for tab, name in (("TRACKS", "drumList"), ("RECORD", "recList"), ("LIVE", "liveL
         own["value"] = key
     frame["bounds"]["bounds"] = "0 0 1280 628"
     if tab == "RECORD":   # its knobs and switches lie on top of the list
-        on_top = [c for c in t if c["componentData"]["name"].split(" seg")[0] in ("kStart", "kEnd", "kStretch", "kRecGain", "Input", "Starts") or c is rename]
+        on_top = [c for c in t if c["componentData"]["name"].split(" seg")[0] in RECS + ("Input", "Starts") or c is rename]
         t[:] = [c for c in t if c is not frame and c not in on_top] + [frame] + on_top
 # Two layers of Q-Links: TRACKS and Q-LINKS get a second sub-page each
 pages = tui["pageData"]["tabs"]
@@ -488,8 +514,10 @@ for page in pages:
     page["fnKeyIndex"], page["fnKeySubIndex"] = where[name]
     if name == "Q-LINKS 2":
         page["tabName"] = "Q-LINK 2"   # the keys below the screen have room for 8 letters
+    if name == "LFO":
+        page["tabName"] = "LFO/AUTO"   # another press opens AUTO
     if name in ("Q-LINKS", "Q-LINKS 2"):   # the frames around the 4 Q-Links of a bank
-        page["qlinkBoundsData"] = ["13 %d 1258 127" % (62 + 139 * i) for i in range(4)]
+        page["qlinkBoundsData"] = ["13 %d 1258 127" % (479 - 139 * i) for i in range(4)]   # in the order of the banks: Q-Links 1 to 4 are the bottom row (#4)
     if name.startswith("GROOVE"):   # what the 16 Q-Links turn on this layer, four and four
         page["qlinkBoundsData"] = [["8 %d 442 152" % (7 + 152 * i) for i in range(4)], ["%d 303 199 144" % (STEP_X[4 * i] - 2) for i in range(4)], ["%d 483 199 108" % (STEP_X[4 * i] - 2) for i in range(4)]][where[name][1]]
     if name in ("MIXER", "MIXER 2"):   # Q-Links 1 to 4 are at the left
@@ -499,15 +527,15 @@ for page in pages:
     if name == "COMP":
         page["qlinkBoundsData"] = ["22 130 914 148", "22 290 914 148", "954 130 304 308"]
     if name == "LFO":
-        page["qlinkBoundsData"] = ["19 150 300 466", "339 484 922 126"]
+        page["qlinkBoundsData"] = ["19 150 300 466", "339 484 741 126", "1080 484 182 126"]   # the last one: Offset, Q-Link 9
     if name == "RECORD":
-        page["qlinkBoundsData"] = ["476 388 786 115", "474 500 570 115"]
+        page["qlinkBoundsData"] = ["472 385 525 119", "996 385 266 119"]   # Input and Starts, Q-Links 7 and 8, lie elsewhere
     if name == "SETUP":
         page["qlinkBoundsData"] = ["19 58 610 119"]
 
 # Every key that does something at once looks pushed in for a moment after a tap: see tapped() in the source. A darker cap in the shadow
 # of its frame, and a green line around it. Switches that stay on are left out, their light shows the tap.
-SWITCHES = {P[k] for k in ("kClassic", "kFollow", "kFullVel", "kLearn", "kLenMode", "kKeypad", "kMidiOnly", "kOwnLen", "kPadSound", "kSongOn", "kStepCopy", "kCoOn", "kLiOn", "kLive", "kLiveClick", "kAuZoom", "kAuCountIn", "kAuPass", "kAuLearn")} | {P["kStep1"] + i for i in range(16)} | {P["kMxComp1"] + i for i in range(16)}
+SWITCHES = {P[k] for k in ("kClassic", "kFollow", "kFullVel", "kLearn", "kLenMode", "kKeypad", "kMidiOnly", "kOwnLen", "kPadSound", "kSongOn", "kStepCopy", "kCoOn", "kLiOn", "kLive", "kLiveClick", "kAuZoom", "kAuCountIn", "kAuPass", "kAuLearn", "kAuAdd", "kRecAuto")} | {P["kStep1"] + i for i in range(16)} | {P["kMxComp1"] + i for i in range(16)}
 ART = {p["name"]: p.get("art", []) for p in json.load(open(os.path.join(HERE, "ui.json"), encoding="utf-8"))["pages"]}
 def pushed(size, box):
     name, k = "push_%dx%d_%d_%d_%d_%d.png" % (size + box), 4
@@ -527,7 +555,7 @@ def pushed(size, box):
         im.paste((84, 232, 172, 255), (0, 0), ImageChops.subtract(mask(edge - 1.5), mask(edge + .5, 1)))
         im.resize(size, Image.LANCZOS).save(os.path.join(OUT, name))
     return name
-lying = [({"Q-LINK 2": "Q-LINKS 2", "TRACKS 2": "TRACKS"}.get(p["tabName"], p["tabName"]), p["componentDefinition"]["componentsData"]) for p in pages]
+lying = [({"Q-LINK 2": "Q-LINKS 2", "LFO/AUTO": "LFO", "TRACKS 2": "TRACKS"}.get(p["tabName"], p["tabName"]), p["componentDefinition"]["componentsData"]) for p in pages]
 lying += [({"drumList": "TRACKS", "recList": "RECORD", "liveList": "LIVE"}[d["key"]], d["value"]["componentsData"]) for d in parts if d["key"] in ("drumList", "recList", "liveList")]   # there the keys lie in the drum list
 for name, keys_here in lying:
     for c in keys_here:
@@ -541,6 +569,21 @@ for name, keys_here in lying:
             print("no key under", name, d["name"], x, y, w, h)
         left, top = max(0, a["x"] - x), max(0, a["y"] - y)
         d["data"]["onImage"] = pushed((w, h), (left, top, min(a["w"], w - left), min(a["h"], h - top)))
+# ADD is a part of AUTO and no page of its own: so another press of the button below the screen always changes between LFO and AUTO.
+# Everything on AUTO is there while the parameter Auto Add is off, everything of ADD while it is on.
+add, auto = (next(p for p in pages if p["tabName"] == name) for name in ("ADD", "AUTO"))
+back = json.loads(json.dumps(next(c for c in lying if c[0] == "ADD")[1][0]))
+back["componentData"].update(name="panel of ADD")
+back["componentData"]["data"].update(image="panel_add.png", imageType="Regular")
+back["bounds"]["bounds"] = "0 0 1280 628"
+sides = [(0, auto["componentDefinition"]["componentsData"]), (1, [back] + add["componentDefinition"]["componentsData"])]
+for side, there in sides:
+    for c in there:
+        c["bounds"]["version"] = 2
+        c["bounds"].setdefault("additionalInvalidatingHandles", []).append("IndexedEnabling/%d/2/Parameter %d" % (side, P["kAuAdd"]))
+auto["componentDefinition"]["componentsData"] = sides[0][1] + sides[1][1]
+pages.remove(add)
+del where["ADD"]
 pages.sort(key=lambda p: (p["fnKeyIndex"], p["fnKeySubIndex"]))
 json.dump(tui, open(path, "w"), indent=1)
 
@@ -551,7 +594,7 @@ layers = [{"Q-Link %d" % (i + 1): SLOTS[16 * n + i] for i in range(16)} for n in
 bars = {"Q-Link %d" % (i + 1): (P["kPartBars"], P["kPartSwing"])[i] if i < 2 else -1 for i in range(16)}   # SONG: how long the chosen part plays
 movers = {"Q-Link %d" % (i + 1): P[("kLfoWave", "kLfoSpeed", "kLfoRestart", "kLfoPhase", "kModLfo", "kModTrack", "kModGoal", "kModDepth", "kModOffset")[i]] if i < 9 else -1 for i in range(16)}
 setup = {"Q-Link %d" % (i + 1): P[("kVolume", "kRestart")[i]] if i < 2 else -1 for i in range(16)}
-rec = {"Q-Link %d" % (i + 1): P[("kStart", "kEnd", "kStretch", "kRecGain", "kRecInput", "kRecBegin")[i]] if i < 6 else -1 for i in range(16)}
+rec = {"Q-Link %d" % (i + 1): P[(RECS + ("kRecInput", "kRecBegin"))[i]] if i < 8 else -1 for i in range(16)}
 takes = {"Q-Link %d" % (i + 1): P[("kLiveRepeat", "kLiveGrid", "kLiveLoud")[i]] if i < 3 else -1 for i in range(16)}   # LIVE
 groove = {name: {"Q-Link %d" % (i + 1): P[k] + i for i in range(16)} for name, k in (("GROOVE", "kGrDepth1"), ("GROOVE 2", "kGrVel1"), ("GROOVE 3", "kGrTime1"))}
 groove.update({name: {"Q-Link %d" % (i + 1): P["kAuKnob1"] + i for i in range(16)} for name in ("AUTO", "ADD")})

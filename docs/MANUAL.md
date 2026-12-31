@@ -1,10 +1,10 @@
 # Steg: the manual
 
-For Steg and Steg Send 1.2.2. How to install both is in the [README](../README.md).
+For Steg and Steg Send 1.2.5. How to install both is in the [README](../README.md).
 
 **Contents:** [The drum list (TRACKS page)](#the-drum-list-tracks-page) · [Length](#length) · [Speed and swing](#speed-and-swing) · [Mute, solo and mute groups](#mute-solo-and-mute-groups) · [Patterns and song](#patterns-and-song) · [Ready-made beats (BEATS page)](#ready-made-beats-beats-page) · [Groove (GROOVE page)](#groove-groove-page) · [Mixer (MIXER page)](#mixer-mixer-page) · [Undo and reset](#undo-and-reset) · [Load sounds (SOUNDS page)](#load-sounds-sounds-page) · [Record a sample onto a drum (RECORD page)](#record-a-sample-onto-a-drum-record-page) · [Steps and Q-Links](#steps-and-q-links) · [LFO page](#lfo-page) · [Automation (AUTO page)](#automation-auto-page) · [Recording with a count-in](#recording-with-a-count-in) · [Hear the drums while Steg plays](#hear-the-drums-while-steg-plays) · [Sends to the MPC](#sends-to-the-mpc) · [MIDI out: play other tracks with the steps](#midi-out-play-other-tracks-with-the-steps) · [Known limits](#known-limits)
 
-The buttons below the screen: TRACKS, SONG, SOUNDS, Q-LINKS, LFO, GROOVE, MIXER, SETUP. The MPC shows six at once and scrolls to the others with < and >. Several have more than one page: press the button again.
+The buttons below the screen: TRACKS, SONG, SOUNDS, Q-LINKS, LFO/AUTO, GROOVE, MIXER, SETUP. The MPC shows six at once and scrolls to the others with < and >. Several have more than one page: press the button again.
 
 Every key on the screen looks pushed in for a moment when you tap it.
 
@@ -109,6 +109,7 @@ What the sound of the drums goes through before it leaves Steg: the volume of th
 
 - **Fader:** the last volume of the drum, from OFF to +6 dB. It comes on top of the drum's own Volume, so steps and LFOs can still move that one. The Steg Sends get the sound after the fader. The lights show the level.
 - **PUNCH:** how much of the drum goes through the effect PUNCH. 0 % = the drum as it is, 100 % = only the effect.
+- **PUNCH ALL** (at the bottom of PUNCH LEVEL, pull it or tap it and turn the main encoder): moves all 16 PUNCH levels up or down by the same amount. A level that reaches 0 or 100 % waits there. Back at 0 %, all are where they were. On AUTO, you find it under ADD > PUNCH.
 - **COMP:** lit = the compressor works on this drum. Off = the drum passes by it.
 - **MUTE** and **SOLO:** the same as on TRACKS.
 
@@ -126,7 +127,7 @@ What the sound of the drums goes through before it leaves Steg: the volume of th
 
 **COMP / LIMIT:** both are off at first.
 
-- **SIDECHAIN:** what the compressor listens to. MIX is the drums it works on. DRUM 1 to 16 is one drum, for example the kick, which then pushes the others down. Switch COMP off on the kick's channel, and the kick itself stays as loud as it is.
+- **SIDECHAIN:** what the compressor listens to. MIX is the drums it works on. TRACK 1 to 16 is one drum, for example the kick, which then pushes the others down. Switch COMP off on the kick's channel, and the kick itself stays as loud as it is.
 - **FREQUENCY:** the compressor listens only around this frequency, from 40 Hz to 14 kHz. At ALL it hears everything. The sound itself is not filtered.
 - **THRESHOLD, RATIO, ATTACK, RELEASE, MAKE-UP** as usual. **MIX** below 100 % leaves some of the sound as it was.
 - **LIMITER:** nothing gets louder than CEILING. GAIN pushes the sound into it.
@@ -159,14 +160,20 @@ Press the SOUNDS button below the screen twice. The MPC gives a plugin like Steg
 2. Put **Steg Send** on this track and set its **Mode** to **RECORD**. The page RECORD now shows READY, and the level when something sounds.
 3. Choose a drum in the list, then tap **REC** or press the main encoder. Tap it again to stop, up to 60 seconds. The recording is on the drum at once, and your steps play it.
 
-- **Gain** (Q-Link 4) makes the recording quieter or louder, from -36 to +36 dB. The lights show the level after it: the red ones mean too loud. If the sound is already distorted at the input of the MPC, turn it down there.
+- **Gain** (Q-Link 6) makes the recording quieter or louder, from -36 to +36 dB. The lights show the level after it: the red ones mean too loud. If the sound is already distorted at the input of the MPC, turn it down there: nothing in Steg can repair that.
+- **AUTO LEVEL** sets the level for you, for example with a microphone. When the recording ends, Steg makes all of it as loud as it can be (-0.3 dB), at most 36 dB louder. It is the same amount from beginning to end, so nothing pumps, and a take that was too loud for Steg comes out clean. Gain then shows AUTO; it still counts for BY SOUND, so turn it up if a quiet voice doesn't start the recording.
+- **Without AUTO LEVEL**, a limiter holds down only the peaks that are too loud (PEAKS LIMITED). A recording without such peaks stays as it is.
+- **Fade In and Fade Out** (Q-Links 3 and 4) make a sound come and go softly, for example if it clicks because it begins at full level. They lie at Start and End and belong to the drum, not to single steps. The first 70 % of the turn go from 0 to 500 ms, the rest up to 5 s. The picture shows them, the file is not changed. If both are longer than the sound, they get shorter to fit. If the steps have a Length and end before End, Fade Out isn't heard. A new recording begins without fades.
+- **CROP:** set Start and End, tap CROP, and this part becomes the sound. Start goes to 0 % and End to 100 %, so you can go on cutting from there. If steps lock Start or End, their values now count within the shorter sound.
+- **NORMALIZE** makes the sound as loud as it can be. Start and End stay. If something loud lies outside of them, tap CROP first.
+- CROP and NORMALIZE work with every sound on a drum, not only with recordings. They write a new file into `Steg/Recordings`; the old one is not changed.
 - **MONITOR** lets you hear the input. It is off at first, so that a microphone is silent while Steg records it. The same switch is on Steg Send. Leave the track's own Monitor on In: that is what brings the sound to Steg. Set Steg Send back to SEND and the track is heard again as usual.
 - **To sample another track** of the MPC, put a Steg Send with Mode RECORD on that track. Turn MONITOR on, or that track is silent.
 - **Input:** STEREO, only LEFT, only RIGHT, or MONO (both together).
 - **Starts:** AT ONCE. BY SOUND waits until something sounds, so there is no silence at the beginning. WITH BAR starts at the next bar line and also stops at one, for loops that fit. If the MPC is stopped, it waits for Play.
 - **PLAY** lets you hear the drum from Start to End, once more to stop.
-- **Start, End, Stretch** (Q-Links 1 to 3) are the same as on the page Q-LINKS, so they can also be locked to steps. The part that plays is bright green in the picture. A new recording begins with Start at 0 %, End at 100 % and Reverse off. Stretch stays as you set it: set it to 1 BAR first, and every recording comes out one bar long.
-- **UNDO** brings back the sound from before, REDO the recording.
+- **Start, End, Stretch** (Q-Links 1, 2 and 5) are the same as on the page Q-LINKS, so they can also be locked to steps. The part that plays is bright green in the picture. A new recording begins with Start at 0 %, End at 100 % and Reverse off. Stretch stays as you set it: set it to 1 BAR first, and every recording comes out one bar long.
+- **UNDO** brings back the sound from before the last recording, CROP or NORMALIZE, REDO the new one. UNDO on TRACKS goes further back.
 - **NAME** opens a keyboard for the name of the drum's sound. The first letter begins a new name, DELETE changes the old one. The green keys write a whole word. DONE goes back to RECORD. The file of a recording is renamed too. It keeps its number at the end, for example `Vox 0012.wav`, so that projects saved before then still find it. A sample from another folder keeps its file name and only has the new name in this project.
 - The recordings are WAV files (24 bit) in the folder `Steg/Recordings` beside `VST2 Plugins`. Steg never deletes them. You find them on the page SOUNDS too.
 - One Steg Send does one thing: SEND or RECORD. For both, use two of them. If several are set to RECORD, Steg listens to one of them until it stops.
@@ -178,11 +185,11 @@ Hit a dark pad to set a step, tap a lit pad to clear it. Hold a pad and turn a Q
 The Q-Links have two layers. Switch with the key Q-LINKS on TRACKS or the keys on the page Q-LINKS, or press the page's own button below the screen again. This is the layout at the start, from left to right on the MPC XL:
 
 - **1 - 16:** Bar, Tune, Probability, Condition, Velocity, Send 1, Send 2, Send 3, Length, Ratchets, Ramp, Start, Micro Timing, Stretch, Volume, Pan.
-- **17 - 32:** Cutoff, Reso, Attack, Decay, Filter Type, Filter Env, Env Decay, Drive, Bits, Sample Rate, End, Reverse, Drum Speed, Swing, Volume, Pan.
+- **17 - 32:** Cutoff, Reso, Attack, Decay, Filter Type, Filter Env, Env Decay, Drive, Bits, Sample Rate, End, Reverse, Track Speed, Swing, Volume, Pan.
 
 **Your own layout:** tap LAYOUT on the page Q-LINKS. Turn a Q-Link or tap its place, then tap the parameter it should turn. The next place is chosen by itself. A parameter can be in several places, and FREE leaves one empty. The layout is saved with the project. A new Steg always starts with the factory layout. SAVE AS MY STANDARD keeps yours in a folder `Steg` beside `VST2 Plugins`, and LOAD MY STANDARD brings it into any project, FACTORY LAYOUT is the list above. The last two ask first. Your choice works at once. When you leave LAYOUT, Steg asks the MPC to read the names of the knobs again. If a knob still shows its old name, its value says which parameter it turns. The MPC records automation for the Q-Link, not for the parameter: if you change the layout, recorded automation moves the new parameter.
 
-All of them except Bar, Drum Speed and Swing can be locked to a step.
+All of them except Bar, Track Speed and Swing can be locked to a step.
 
 - **Micro Timing:** plays a step up to half a step early or late. With no pad held it moves the whole drum. MIDI notes move along. Right after Play, an early first step can only start on time.
 - **Volume:** of the drum. Velocity is how hard a step is hit. The volume of the whole plugin is Master on the SETUP page.
@@ -206,30 +213,30 @@ Pad colours: amber = step, magenta = step with a lock, green = held, white = pla
 8 LFOs for all drums, and a list of up to 32 connections that says what they move.
 
 1. Tap an LFO at the top. The four knobs at the left, Q-Links 1 to 4, set it: **Shape**, **Speed** (1/32 to 16 bars, in time with the MPC), **Begins** and **Phase** (where in its shape it starts).
-2. Turn **Drum / LFO**, **Parameter** or **Depth**. If this LFO moves nothing yet, that connects it, at first to the drum that is chosen on TRACKS. **ADD CONNECTION** lets the same LFO move one more thing.
-3. The five knobs below, Q-Links 5 to 9, set the connection: **LFO**, **Drum / LFO** (ALL DRUMS, one drum or another LFO), **Parameter**, **Depth** and **Offset**. Tapping an LFO at the top always shows its own connection.
+2. Turn **Track / LFO**, **Parameter** or **Depth**. If this LFO moves nothing yet, that connects it, at first to the drum that is chosen on TRACKS. **ADD CONNECTION** lets the same LFO move one more thing.
+3. The five knobs below, Q-Links 5 to 9, set the connection: **LFO**, **Track / LFO** (ALL TRACKS, one track or another LFO), **Parameter**, **Depth** and **Offset**. Tapping an LFO at the top always shows its own connection.
 
 - **Begins:** WITH PLAY runs on freely, EACH BAR starts again with every bar, EACH HIT with every hit of the drum it moves. HIT, ONCE goes through its shape once and stays at the end.
 - **Depth:** at 100 % the LFO goes through the whole range of the parameter, half of it on each side of your value. EXP FALL and EXP RISE only go up from your value (down with a negative depth). EXP FALL with HIT, ONCE is an envelope.
 - **Offset:** moves the zero line of the curve up or down. At 0 %, a SINE on Pan swings from the middle to the left and to the right. With the offset as large as the depth, for example both at 50 %, it only swings from the middle to the right, with -50 % only to the left.
 - Cutoff, Reso, Volume, Pan, Tune, the sends, Drive, Bits and Sample Rate move while the drum sounds. All others, also Micro Timing, Probability and Velocity, take the LFO's value at the moment the step starts.
-- **An LFO can move another LFO:** turn Drum / LFO past drum 16 to LFO 1 to 8. Parameter then offers Speed (at 100 % between a quarter of the speed and 4 times), Depth (from nothing to twice as much), Phase, Shape and Offset. Depth and Offset change all that the other LFO moves. Two LFOs can also move each other.
+- **An LFO can move another LFO:** turn Track / LFO past track 16 to LFO 1 to 8. Parameter then offers Speed (at 100 % between a quarter of the speed and 4 times), Depth (from nothing to twice as much), Phase, Shape and Offset. Depth and Offset change all that the other LFO moves. Two LFOs can also move each other.
 - Several connections can move the same parameter. They add up. A locked step is moved around its locked value.
 
 ## Automation (AUTO page)
 
-A curve moves a knob for you, over the whole pattern or the whole song. Open the page with **AUTO** on the LFO page, or press the LFO button once more. LFO brings you back.
+A curve moves a knob for you, over the whole pattern or the whole song. Press the button **LFO/AUTO** below the screen twice: first comes LFO, then AUTO. Each press changes between the two.
 
 ![The AUTO page while it records](screenshots/auto.png)
 
 **Record a curve**
 
-1. Tap **ADD**, choose a drum and a parameter, then **BACK**. Or tap **LEARN** and turn the knob you mean, on any page.
+1. Tap **ADD**, choose a track and a parameter, then **BACK**. **ALL** or **SEVERAL** makes one curve for more than one track (see below). Or tap **LEARN** and turn the knob you mean, on any page.
 2. Tap **REC**. If the MPC stands still, Steg counts four beats and plays by itself. If the MPC is playing, the recording waits for the next start of the pattern. With **COUNT-IN** off it begins at once and goes round exactly once.
-3. Turn **Q-Link 1**, or the knob itself on its own page. Until you touch it, the old curve stays.
+3. Turn **Q-Link 1**, or the knob itself on its own page. Until you touch it, the old curve stays, and Q-Link 1 goes along with it: your turn begins at the value of the curve, without a jump.
 4. After one pass over the whole length, the recording ends by itself, also with 130 steps or 128 bars. The last position of the knob never runs over the beginning. **UNDO** takes back the whole take.
 
-With **ONE PASS** off (ROUND AND ROUND), the recording goes on until you tap STOP REC, and writes only while you move the knob.
+With **ONE PASS** off (ROUND AND ROUND), the recording goes on until you tap STOP REC, and writes only while you move the knob. After a short pause the old curve counts again, and the next turn begins at its value there. So you can correct a single place.
 
 **Draw a curve**
 
@@ -247,10 +254,11 @@ With **ONE PASS** off (ROUND AND ROUND), the recording goes on until you tap STO
 
 - Up to 16 curves for each pattern, and 16 for the song (over its first 512 bars).
 - A curve sets the value itself. Where nothing is drawn, your knob counts. The knobs on the pages don't move along.
-- A lock wins on its step: pink marks below the curve show these steps. LFOs move around the curve's value.
-- A drum's curve is as long as the drum's own length and follows its own speed. All others are as long as the longest drum.
+- A lock wins on its step: pink marks below the curve show these steps. A curve for several tracks or for the song shows the locks of all tracks that follow it. LFOs move around the curve's value.
+- A track's curve is as long as the track's own length and follows its own speed. All others are as long as the longest track.
+- **One curve for several tracks:** on ADD, tap SEVERAL and the tracks you want, or ALL, then the parameter. All of them get the same value from it. If one of them has its own curve for the same parameter, its own one wins. It counts as one of the 16 curves.
 - Values move four times per step, with a straight line between them. Large jumps stay jumps.
-- **DOUBLE** on TRACKS copies the curves too. CLEAR TRACK removes those of the drum, CLEAR ALL all of the pattern's. Loading a beat keeps them.
+- **DOUBLE** on TRACKS copies the curves too. CLEAR TRACK removes the track's own curves (one that it shares stays), CLEAR ALL all of the pattern's. Loading a beat keeps them.
 - LIVE and REC on AUTO don't run at the same time: starting one ends the other. STOP on the MPC ends the recording.
 
 ![Choosing a parameter](screenshots/auto-add.png)
@@ -297,7 +305,7 @@ If "NOTES COME BACK" appears, the MPC sends the notes to Steg's own track as wel
 ## Known limits
 
 - When a pad is hit, the MPC itself lights all pads with the same note name for a moment. The plugin paints over it within a few milliseconds.
-- SETUP > Pad Lights: MPCe for the pads of the MPC XL and MPC Live III, Standard for MPCs with one light per pad, Off to leave the pads alone. Only the MPC XL has been tried.
+- SETUP > Pad Lights: Off leaves the pads alone. MPCe is for the pads of the MPC XL and MPC Live III, Standard for MPCs with one light per pad. If Steg knows your MPC, it lights pads with one light the right way in both settings, and the text beside it says which model it has found. Confirmed on the MPC XL and the MPC One+.
 - Do not record on this track while setting steps: the MPC would record the pad hits.
 - The pads light up only while one of the plugin's pages is on the screen.
 - If a project is saved while a pad is held, the unlocked values are saved, not the ones shown.

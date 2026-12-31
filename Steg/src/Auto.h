@@ -17,10 +17,12 @@ constexpr int kJump = 7864;                       // a larger difference between
 inline uint16_t pack(float n) { return (uint16_t)std::lround(std::min(std::max(n, 0.0f), 1.0f) * kTop); }
 inline float unpack(uint16_t v) { return (float)v / kTop; }
 
-// What a curve moves. These numbers are saved: drum * 64 + its value, 1024 + a value of all drums, 1100 + LFO * 5 + what of it.
-constexpr int kGlobal = 1024, kLfo = 1100, kEnd = 1140, kOwn = 30, kGlobals = 26;
+// What a curve moves. These numbers are saved: drum * 64 + its value, 1024 + a value of all drums, 1100 + LFO * 5 + what of it,
+// 1140 + a value that several tracks share: which ones is saved behind it.
+constexpr int kGlobal = 1024, kLfo = 1100, kEnd = 1140, kMany = 1140, kOwn = 30, kGlobals = 27, kGrooveAmount = 25;
 enum { dSwing = 26, dGroove, dMix, dPunch };      // after the values that can be locked
-inline bool valid(int t) { return (t >= 0 && t < kGlobal && t % 64 < kOwn && t % 64 != 25) || (t >= kGlobal && t < kGlobal + kGlobals) || (t >= kLfo && t < kEnd); }   // 25: Stretch, whose copies take too long
+inline bool valid(int t) { return (t >= 0 && t < kGlobal && t % 64 < kOwn && t % 64 != 25) || (t >= kGlobal && t < kGlobal + kGlobals) || (t >= kLfo && t < kEnd) || (t >= kMany && t - kMany < kOwn && t - kMany != 25); }   // 25: Stretch, whose copies take too long
+inline bool many(int t) { return t >= kMany; }
 inline int drumOf(int t) { return t < kGlobal ? t / 64 : -1; }
 
 // -1 = nothing here. at(i) gives point i; pos is in points, of n
@@ -36,7 +38,7 @@ template <typename G> float read(G at, int n, double pos)
 
 struct Curve   // of a stored pattern: it never changes
 {
-    int target = -1; bool on = true;
+    int target = -1; bool on = true; uint32_t tracks = 0;
     std::vector<uint16_t> v;
     uint16_t at(int i) const { return i < (int)v.size() ? v[(size_t)i] : kNone; }
 };
@@ -44,6 +46,7 @@ struct Lane    // of TRACKS or the song: the audio thread writes it, others may 
 {
     std::atomic<int> target{-1}, used{0};         // used: behind that, nothing was drawn
     std::atomic<bool> on{true};
+    std::atomic<uint32_t> tracks{0};              // that share it, if there are several
     std::unique_ptr<std::atomic<uint16_t>[]> v;
     int room = 0;
     void make(int n) { v.reset(new std::atomic<uint16_t>[(size_t)n]); room = n; for (int i = 0; i < n; ++i) v[(size_t)i].store(kNone, std::memory_order_relaxed); }
@@ -57,7 +60,7 @@ struct Lane    // of TRACKS or the song: the audio thread writes it, others may 
     void clear() { const int n = used; used = 0; for (int i = 0; i < n; ++i) v[(size_t)i].store(kNone, std::memory_order_relaxed); }
     void take(const Curve& c)
     {
-        clear(); target = c.target; on = c.on;
+        clear(); tracks = c.tracks; target = c.target; on = c.on;
         const int n = std::min(room, (int)c.v.size());
         for (int i = 0; i < n; ++i) v[(size_t)i].store(c.v[(size_t)i], std::memory_order_relaxed);
         used = n;
@@ -65,7 +68,7 @@ struct Lane    // of TRACKS or the song: the audio thread writes it, others may 
     Curve give(int most) const
     {
         Curve c;
-        c.target = target; c.on = on;
+        c.target = target; c.on = on; c.tracks = tracks;
         const int n = std::min(most, used.load());
         c.v.resize((size_t)n);
         for (int i = 0; i < n; ++i) c.v[(size_t)i] = at(i);
@@ -79,7 +82,7 @@ template <typename C> void write(const C& c, int n, std::vector<uint8_t>& out)
 {
     auto u16 = [&](uint16_t x) { out.push_back((uint8_t)x); out.push_back((uint8_t)(x >> 8)); };
     while (n > 0 && c.at(n - 1) == kNone) --n;
-    u16((uint16_t)(int)c.target); out.push_back(c.on ? 1 : 0); u16((uint16_t)n);
+    u16((uint16_t)(int)c.target); out.push_back(c.on ? 1 : 0); if (many(c.target)) u16((uint16_t)(uint32_t)c.tracks); u16((uint16_t)n);
     for (int i = 0; i < n;)
     {
         int same = 1;
@@ -97,6 +100,7 @@ inline bool parse(const uint8_t* d, size_t size, size_t& p, int most, Curve& c)
     int n = 0, head = 0, x = 0;
     if (!u16(c.target) || p >= size) return false;
     c.on = d[p++] != 0;
+    if (many(c.target)) { if (!u16(x)) return false; c.tracks = (uint32_t)x; }
     if (!u16(n) || n > most) return false;
     c.v.reserve((size_t)n);
     while ((int)c.v.size() < n)

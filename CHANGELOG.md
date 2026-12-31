@@ -1,5 +1,29 @@
 # Changes
 
+## 1.2.5 (December 2026)
+
+1.2.3 and 1.2.4 were not published. The change of 1.2.3 is listed below.
+
+- **CROP** on the page RECORD: the part between Start and End becomes the sound.
+- **NORMALIZE** makes a sound as loud as it can be without distortion.
+- **FADE IN and FADE OUT** for each drum on the page RECORD, against clicks or as an effect: from 0.1 ms to 5 s, with most of the turn for the first 500 ms. The picture shows them.
+- **AUTO LEVEL** sets the level of a recording by itself, for example with a microphone.
+- **A limiter** holds down peaks that would be cut off in a recording. Before, they were distorted.
+- Steg needs less computing time than 1.2.2, about a tenth less with all drums playing.
+- The knobs on RECORD are in a new order: Start, End, Fade In, Fade Out, Stretch, Gain. The Q-Links on this page follow it.
+- **LFO and AUTO** no longer have a key to each other, because it looked like a function. The button below the screen is called LFO/AUTO now: each press changes between the two.
+- **AUTO, one curve for several tracks:** ADD has the keys ALL and SEVERAL. All chosen tracks follow the same curve; a track's own curve wins over it.
+- **AUTO, recording without a jump:** the knob goes on from the value that the curve has at that moment, also after a pause with ROUND AND ROUND.
+- **PUNCH ALL** in the MIXER moves all 16 PUNCH levels together and brings them back exactly. It can have a curve.
+- **The pink marks for locks on AUTO** also show for curves of several tracks and of the song. A lock still wins on its step.
+- **Two lights in the MIXER** show if the compressor and the limiter are on.
+- **Q-LINKS on MPCs with four Q-Links:** the frame lies around the row that the knobs turn. Before, rows 1 to 4 were mirrored (#4). The frames on LFO and RECORD fit their knobs, too.
+- **TRACK instead of DRUM** on AUTO, LFO, Q-LINKS and in messages, because a track is not always a drum. Saved projects stay as they are.
+
+## 1.2.3 (December 2026)
+
+- **Pad lights on more MPCs:** Steg finds out which MPC it runs on and lights the pads with the number of that model: MPC One, One+, Live, Live II, X, Key 61 and Key 37. Before, only the MPC XL, Live III and One (Gen 2) got the right one. Confirmed on an MPC One+ (#3), not tried on the others yet.
+
 ## 1.2.2 (December 2026)
 
 1.2.1 was not published, its changes are listed below.

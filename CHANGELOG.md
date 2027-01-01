@@ -1,5 +1,31 @@
 # Changes
 
+## 1.3 (January 2027)
+
+1.2.6 to 1.2.9 were test builds. They were not published.
+
+**Start a new project for 1.3.** The MPC saves with each project what the Q-Links turn, by the place of the page. The pages have new places in 1.3, so in a project from 1.2.5 or older, the Q-Links turn the wrong things on several pages. Finish such a project with 1.2.5. From this version on, we take care that your projects keep working after an update.
+
+- **Six buttons below the screen instead of eight:** TRACKS, SONG/GRV, SOUND/REC, LFO/AUTO, MIX/FX, QL/SETUP. All of them fit on the screen, so the main page TRACKS is always one press away. GROOVE is now with SONG and BEATS, and SETUP with Q-LINKS, at the last place. All pages and functions are still there.
+- **Keys that lead straight to a page:** RECORD and M GROUPS on SOUNDS, and SETUP on Q-LINKS.
+- **Fewer pages to step through:** GROOVE is one page now. Its keys DEPTH, VELOCITY and TIMING choose what the 16 Q-Links turn, and the knobs follow. RENAME and NAME open their keyboard over the page, like the number pad of LENGTH. So does LAYOUT on Q-LINKS, which begins with the 16 Q-Links you were looking at. RESET has no page any more: it is a key on SETUP that changes to YES, and a second tap resets.
+- **SONG:** the key SONG is now a large key that says what plays: PLAY TRACKS (green letters) or PLAY SONG (red). There are no keys between SONG, BEATS and GROOVE, the button SONG/GRV below the screen leads through them.
+- **SONG:** mute and solo are only on the 16 keys of the screen now. The pads stay dark on this page and do nothing, so they can no longer be mixed up with the steps on TRACKS.
+- **Name of a track:** two quick taps on a drum in the list on TRACKS open the keyboard for its name, with words like Kick and Snare. CLEAR brings the name of the sample back.
+- **GROOVE:** two lists now, the styles at the left and their grooves at the right. NO GROOVE is at the very top, MY GROOVES below it. NEW GROOVE begins an empty one, and SAVE AS NEW never writes over a groove of Steg.
+- **COUNT-IN on LIVE:** a new key on the page LIVE. Steg counts four beats before the beat plays and your hits are written. If the MPC is already playing, LIVE begins with the next bar. It is on, and the key switches it off.
+- On the page GROOVE, the Q-Links are called Groove 1 to 16. To record a groove with the automation of the MPC, use the parameters Groove Depth, Groove Vel and Groove Time.
+- Green letters are only on keys that show a state. FOLDER UP, PAGE and TRACK on the page SOUNDS and PLAY on RECORD and BEATS are white now, like all others.
+- **Manual:** a new overview of what belongs to a pattern, to the song and to the whole project.
+- **ALL / TRACK:** moving the switch changes nothing any more. Before, all drums got the length of the longest one as soon as you switched to ALL. Now every drum keeps its length until you change LENGTH with ALL.
+- With ALL, DOUBLE makes each drum twice its own length. A step set behind the end makes only its drum longer. PASTE BAR leaves a drum alone that did not have the copied bar.
+- Restart on the page SETUP works with both positions of the switch.
+- Projects and patterns that were saved on ALL sound as before: all drums have the same length, and Restart is OFF.
+- **The Q-Link for the bars no longer gets stuck.** When you turned it fast through bars with many steps, it could stand still for a moment and skip bars. The screen also shows the new bar sooner, and a short pause while you turn slowly no longer loses the clicks before it.
+- **Values no longer jump back while you turn a Q-Link** (#4). This concerned parameters with few choices, such as Bits, Length, Ratchets and Swing, when a knob was turned on and then faster.
+- **MPCs with four Q-Links:** on the page Q-LINKS, the top row now belongs to the first light under the Q-Link button, the bottom row to the fourth (#4).
+- If LEARN PADS was switched on while a pad was held, the step stayed held. Now it is let go.
+
 ## 1.2.5 (December 2026)
 
 1.2.3 and 1.2.4 were not published. The change of 1.2.3 is listed below.

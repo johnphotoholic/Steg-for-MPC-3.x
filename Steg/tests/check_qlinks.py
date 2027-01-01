@@ -43,6 +43,31 @@ for p in pages:
             elif not any(inside(b) for b in where[v]): fail("%s bank %d: parameter %d is outside the frame" % (name, i + 1, v))
         for v in [n for n in m["Q-Links"].values() if n >= 0 and n not in used]:
             if any(inside(b) for b in where.get(v, [])): fail("%s bank %d: the frame also holds parameter %d of another bank" % (name, i + 1, v))
+# What Q-Links 1 and 2 must turn on each page, by name, whatever the order of the tabs. With params.json as a third file.
+if len(sys.argv) > 3 and sys.argv[3].endswith("params.json"):
+    names = [q["name"] for q in json.load(open(sys.argv[3]))["params"]]
+    WANT = {"LIVE": ("Note Repeat", "Quantize"), "SONG/GRV": ("Part Bars", "Part Swing"), "GROOVE": ("Groove 1", "Groove 2"),
+            "RECORD": ("Start", "End"), "LFO/AUTO": ("Shape", "Speed"), "AUTO": ("Auto Step 1", "Auto Step 2"), "MIX/FX": ("Mix Volume 1", "Mix Volume 2"), "MIXER 2": ("Punch Level 1", "Punch Level 2"),
+            "PUNCH": ("Punch Attack", "Punch Sustain"), "COMP": ("Comp Threshold", "Comp Ratio"), "SETUP": ("Master", "Restart")}
+    by = {(m["Tab"] - 1, m["SubTab"] - 1): m["Q-Links"] for m in ql["Screen Mode Q-Links"]["map"]}
+    layers = {n: [by[next((p["fnKeyIndex"], p["fnKeySubIndex"]) for p in pages if p["tabName"] == n)]["Q-Link %d" % q] for q in (1, 2)] for n in ("TRACKS", "TRACKS 2")}
+    for p in pages:
+        name, turns = p["tabName"], by[(p["fnKeyIndex"], p["fnKeySubIndex"])]
+        have = [turns["Q-Link 1"], turns["Q-Link 2"]]
+        if name in WANT: good = tuple(names[v] for v in have) == WANT[name]
+        else: good = have == layers["TRACKS 2" if name in ("TRACKS 2", "Q-LINK 2") else "TRACKS"]
+        if not good: fail("%s: Q-Links 1 and 2 turn %s" % (name, [names[v] for v in have]))
+# The MPC saves with a project what the Q-Links turn in each place (button, page), so a page must never move and a place never change after
+# 1.3, or older projects get wrong Q-Links. New pages go behind the last page of a button. places-1.3.json is how it was on the day of 1.3:
+# check_qlinks.py TUI.json Q-Links.json params.json --freeze writes it, only before that release.
+import os
+kept = os.path.join(os.path.dirname(os.path.abspath(__file__)), "places-1.3.json")
+names = {(p["fnKeyIndex"] + 1, p["fnKeySubIndex"] + 1): p["tabName"] for p in pages}
+places = [{"Tab": m["Tab"], "SubTab": m["SubTab"], "Page": names.get((m["Tab"], m["SubTab"])), "Q-Links": [m["Q-Links"]["Q-Link %d" % i] for i in range(1, 17)]} for m in ql["Screen Mode Q-Links"]["map"]]
+if "--freeze" in sys.argv:
+    open(kept, "w").write("[\n" + ",\n".join(json.dumps(p) for p in places) + "\n]\n")
+for p in json.load(open(kept)):
+    if p not in places: fail("button %d, page %d is not as in 1.3: %s. Older projects would get wrong Q-Links" % (p["Tab"], p["SubTab"], p["Page"]))
 if maps: fail("maps without a page: %s" % list(maps))
 print("Q-Links: %d problems" % bad)
 sys.exit(bad > 0)

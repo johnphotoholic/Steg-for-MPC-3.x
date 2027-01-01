@@ -1,4 +1,4 @@
-Steg 1.2.5 and Steg Send 1.2.5 - plugins for Akai MPC standalone
+Steg 1.3.0 and Steg Send 1.3.0 - plugins for Akai MPC standalone
 by yourmind music
 ========================================================================
 
@@ -20,7 +20,7 @@ HOW TO INSTALL
        <drive>/VST2 Plugins/yourmind music - VST - Steg/plugin.json
        <drive>/VST2 Plugins/yourmind music - VST - Steg/VST/...
 
-   If older Steg folders are there, replace them. Keep the folder names exactly as they are.
+   Keep the folder names exactly as they are. If older Steg folders are there, read UPDATE below first.
 
 2. On the MPC, open   Preferences > Enhancements (Beta)   and switch on both
    "Enable Enhancements" and "External Plugin Support". Restart the MPC.
@@ -29,9 +29,27 @@ HOW TO INSTALL
    The pictures of your expansions show after one more restart of the MPC.
 
 4. IMPORTANT: open the settings of the Steg track and set   MIDI Input Port   to the pads. As long
-   as it stands on All Ports, a connected keyboard can set steps too.
+   as it stands on All Ports, a connected keyboard can set steps too. Do this on every new Steg track.
+
+5. Load sounds: a new Steg is empty. Press the button SOUND/REC, tap an expansion, then a kit, and tap LOAD.
+
+6. Steg Send is only needed for the MPC's effects (on a return, in front of the reverb) and for recording
+   (on the audio track, Mode RECORD).
 
 MANUAL.md explains everything else.
+
+UPDATE FROM 1.2.5 OR OLDER
+--------------------------
+
+In a project from Steg 1.2.5 or older, the Q-Links turn the wrong things on several pages.
+
+1. Finish your old projects first, while the old version is still on the MPC. Save them, and export the
+   songs you want to keep as audio.
+2. Keep the zip of your old version. With its folders and a restart, old projects open as before.
+3. Delete the two old folders in "VST2 Plugins", copy the new ones there and restart the MPC.
+4. Start a new project for this version, with a new Steg on a track. Set MIDI Input Port to the pads again.
+
+Leave a folder "Steg" beside "VST2 Plugins" where it is: it holds your own recordings, beats and grooves.
 
 TO UNINSTALL
 ------------

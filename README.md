@@ -4,12 +4,65 @@
 
 [![Watch the Steg tutorial on YouTube](docs/screenshots/tutorial.jpg)](https://youtu.be/hdB9zkR_fhs)
 
-**▶ [Watch the tutorial on YouTube](https://youtu.be/hdB9zkR_fhs)**
+**▶ [Watch the tutorial on YouTube](https://youtu.be/hdB9zkR_fhs)** It shows an older version, and a new one for 1.3 will follow.
 
 ![Steg's first page: 16 drums, the bars of the pattern and the heart monitor](docs/screenshots/tracks.png)
 
+> [!WARNING]
+> **Coming from 1.2.5 or older?** Finish and save your old projects first, and start a new project for 1.3. [How to update](#update-from-an-older-version)
+
+**Contents:** [Install](#install) · [Update](#update-from-an-older-version) · [The first beat](#the-first-beat) · [What Steg can do](#the-heart-of-it-parameter-locks) · [New in 1.3](#new-in-13) · [Which MPCs](#which-mpcs) · [Sends](#sends) · [Record](#record) · [MIDI out](#midi-out) · [The pages](#the-pages) · [If something does not work](#if-something-does-not-work) · [Manual](docs/MANUAL.md)
+
+## Install
+
+You need a standalone MPC with MPC OS 3.10.1 or later. Save your open project before you begin.
+
+1. **Allow plugins.** On the MPC, open **Preferences > Enhancements (Beta)**. Switch on **Enable Enhancements** and **External Plugin Support**.
+2. **Download** `Steg-and-Steg-Send-1.3.0.zip` from the [releases](../../releases) and unpack it on your computer.
+3. **Make the folder.** At the top of your MPC's drive, a USB drive or an SD card, you need a folder with exactly the name `VST2 Plugins`. Make it if it is not there.
+4. **Copy both folders into it**, whole and without renaming them. It must look like this:
+
+   ```
+   VST2 Plugins/
+       yourmind music - VST - Steg/
+       yourmind music - VST - Steg Send/
+   ```
+
+5. **Restart the MPC.**
+6. **Load Steg:** make a new plugin track and choose Steg in the browser under **External Plugins**.
+7. **Set the MIDI input to the pads.** Open the settings of the Steg track and set **MIDI Input Port** to the pads, not to All Ports.
+8. **Load sounds:** a new Steg is empty. Press the button SOUND/REC, tap an expansion, then a kit, and tap **LOAD**. The pictures of your expansions appear after one more restart.
+9. **Only for the MPC's effects and for recording:** put **Steg Send** where the sound goes through. [Sends](#sends) and [Record](#record) show where. Without them, you don't need Steg Send.
+
 > [!IMPORTANT]
-> **Set the MIDI input of the Steg track to the pads.** Open the settings of the track and set **MIDI Input Port** to the pads, not to All Ports. To Steg, the notes of a keyboard look like pads, so on All Ports a connected keyboard or another device can set steps you didn't want. This is easy to miss, and it only takes a moment.
+> **Don't skip step 7.** To Steg, the notes of a keyboard look like pads. On All Ports, a connected keyboard or another device can set steps you didn't want. Do this on every new Steg track.
+
+External plugins run inside the MPC's software. Save your work often.
+
+## Update from an older version
+
+**Projects from 1.2.5 or older don't fit 1.3.** The MPC saves with each project what the Q-Links turn, by the place of the page. The pages have new places in 1.3, so in an old project the Q-Links turn the wrong things on several pages.
+
+1. **Finish your old projects first, while the old version is still on the MPC.** Save them, and export the songs you want to keep as audio.
+2. Keep the zip of your old version. If you need an old project again, put the old folders back and restart the MPC.
+3. Delete the two old folders in `VST2 Plugins` and copy the new ones there.
+4. **Restart the MPC.**
+5. **Start a new project** and put a new Steg on a track. Set its MIDI Input Port to the pads, as in step 7 above.
+
+If there is a folder `Steg` beside `VST2 Plugins`, leave it there. It holds your own recordings, beats and grooves.
+
+From 1.3 on, we take care that your projects keep working after an update.
+
+## The first beat
+
+1. Page **SOUNDS**: tap an expansion, tap a kit to listen to it, then tap **LOAD**.
+2. Page **TRACKS**: choose a drum in the list with the main encoder and set its steps with the pads. Press Play.
+3. Hold a lit pad and turn a Q-Link: only this step changes.
+4. Tap **CREATE PATTERN** to keep the beat, and build a song from your patterns on the page **SONG**.
+
+**In a hurry?** Load a kit, press the button SONG/GRV twice for **BEATS**, choose a beat and tap **LOAD ON TRACKS**. Then choose a groove on the page **GROOVE**.
+
+A new Steg is empty: no sounds, no steps. Everything you set is saved with the project.
 
 ## The heart of it: parameter locks
 
@@ -53,12 +106,24 @@ Tap REC and turn: Steg counts in, plays the length once and stops by itself, so 
 
 ![The GROOVE page: a depth for each drum, and an editor for velocity and timing](docs/screenshots/groove.png)
 
+## New in 1.3
+
+- **Six buttons below the screen instead of eight:** all of them are always there, so the main page TRACKS is one press away from anywhere
+- **Fewer pages to step through:** the keyboard for names and LAYOUT open over the page, and GROOVE is one page
+- **GROOVE:** choose a style, then its grooves. NEW GROOVE begins an empty one of your own, and the grooves of Steg are never written over
+- **Name your tracks:** tap a track on TRACKS twice, quickly
+- **COUNT-IN for LIVE:** four beats before the beat plays and your hits are written
+- **SONG:** one large key says what plays, the tracks or the song. Mute and solo are on the screen, so the pads can't be mixed up with steps any more
+- **ALL / TRACK** only decides who gets your next change. Moving the switch alone changes no lengths any more
+- **Smoother Q-Links:** you can page through the bars without the knob getting stuck, and values no longer jump back while you turn
+- **MPCs with four Q-Links:** the lights under the Q-Link button fit the rows on the page Q-LINKS
+
 ## New in 1.2.5
 
 - **Automation for several tracks at once**, and recording that begins at the value of the curve, without a jump
 - **CROP, NORMALIZE, fades and AUTO LEVEL** on the page RECORD
 - **PUNCH ALL**, and lights for the compressor and the limiter in the mixer
-- **Corrections for other MPCs:** the pads light up on more models, confirmed on an MPC One+. On MPCs with four Q-Links, the frame on Q-LINKS lies around the row that your knobs turn
+- **Corrections for other MPCs:** the pads light up on more models, confirmed on an MPC One+ and an MPC Live. On MPCs with four Q-Links, the frame on Q-LINKS lies around the row that your knobs turn
 
 The rest is in the [list of changes](CHANGELOG.md).
 
@@ -130,31 +195,6 @@ Steg is for standalone MPCs with MPC OS 3.10.1 or later. It was made and tested 
 
 Steg is a free project by a music hobbyist, made for fun and not for profit. It is not affiliated with, endorsed by or supported by Elektron. Elektron is a name of Elektron Music Machines, used here only to describe the way of working.
 
-**Contents:** [Install](#install) · [The first beat](#the-first-beat) · [Sends](#sends) · [Record](#record) · [MIDI out](#midi-out) · [The pages](#the-pages) · [If something does not work](#if-something-does-not-work) · [Manual](docs/MANUAL.md)
-
-## Install
-
-1. On the MPC, open **Preferences > Enhancements (Beta)**. Switch on **Enable Enhancements** and **External Plugin Support**.
-2. Download `Steg-and-Steg-Send-1.2.5.zip` from the [releases](../../releases) and unpack it.
-3. Copy both folders, `yourmind music - VST - Steg` and `yourmind music - VST - Steg Send`, into a folder named `VST2 Plugins` at the top of your MPC's drive, a USB drive or an SD card. Make `VST2 Plugins` if it is not there. Copy the whole folders, not only what is inside them.
-4. Restart the MPC and put Steg on a new plugin track. It is in the browser under **External Plugins**.
-5. **Important:** open the settings of the Steg track and set **MIDI Input Port** to the pads. As long as it stands on All Ports, a connected keyboard can set steps too, because to Steg its notes look like pads.
-
-**To update:** replace both folders with the new ones and restart the MPC.
-
-External plugins run inside the MPC's software. Save your project before you try a new one.
-
-## The first beat
-
-1. Page **SOUNDS**: tap an expansion, tap a kit to listen to it, then tap **LOAD**.
-2. Page **TRACKS**: choose a drum in the list with the main encoder and set its steps with the pads. Press Play.
-3. Hold a lit pad and turn a Q-Link: only this step changes.
-4. Tap **CREATE PATTERN** to keep the beat, and build a song from your patterns on the page **SONG**.
-
-**In a hurry?** Load a kit, press the SONG button twice for **BEATS**, choose a beat and tap **LOAD ON TRACKS**. Then choose a groove on the page **GROOVE**.
-
-A new Steg is empty: no sounds, no steps. Everything you set is saved with the project.
-
 ## Sends
 
 The MPC plays only the first stereo output of a plugin. The sends reach the MPC's effects through Steg Send:
@@ -169,7 +209,7 @@ The MPC plays only the first stereo output of a plugin. The sends reach the MPC'
 
 1. Make an audio track, choose its input, and set its **Monitor** to **In**.
 2. Put **Steg Send** on this track and set its Mode to **RECORD**.
-3. In Steg, press the SOUNDS button below the screen again until RECORD shows. Choose a drum and tap **REC**.
+3. In Steg, tap RECORD on the page SOUNDS. Choose a drum and tap **REC**.
 
 You only hear the input while MONITOR is on. Everything else is in the [manual](docs/MANUAL.md#record-a-sample-onto-a-drum-record-page).
 
@@ -179,16 +219,16 @@ Steg can play other tracks of the MPC, or gear, with its steps: every drum on a 
 
 ## The pages
 
-- **TRACKS**: the 16 drums, bars, length, speed, swing, copy and paste, undo, mute and solo. The LIVE key opens **LIVE**: play the steps in while Steg runs.
-- **SONG**: your patterns on the left, the song on the right. The arrows on a part repeat it. Press the SONG button again for **BEATS**: ready-made drum beats, and your own.
-- **Q-LINKS**: two layers of 16 knobs. LAYOUT lets you choose what each one turns.
-- **SOUNDS**: all your expansions with their pictures, and kits and samples from your drives. Press the SOUNDS button again for **RECORD**, **M GROUPS** and **NAME**.
-- **GROOVE**: choose a groove, change it, and set how much each drum gets.
-- **LFO**: 8 LFOs, and the list of what they move. Another press on the button LFO/AUTO opens **AUTO**: curves that move knobs over the pattern or the song.
-- **MIXER**: the final volume of each drum, the drum effect **PUNCH**, the compressor and the limiter.
-- **SETUP**: MIDI out, count-in, pad sound, pad lights and the volume. Press the SETUP button again for **RESET**.
+There are six buttons below the screen. TRACKS is the main page and always one press away. Press a button again for its next page.
 
-The MPC shows six buttons at once and scrolls to the others with < and >.
+- **TRACKS**: the 16 drums, bars, length, speed, swing, copy and paste, undo, mute and solo. The LIVE key opens **LIVE**: play the steps in while Steg runs.
+- **SONG/GRV**: **SONG** has your patterns on the left and the song on the right. The arrows on a part repeat it. **BEATS** has ready-made drum beats, and your own. On **GROOVE** you choose a groove, change it, and set how much each drum gets.
+- **SOUND/REC**: **SOUNDS** shows all your expansions with their pictures, and kits and samples from your drives. Then come **RECORD** and **M GROUPS**.
+- **LFO/AUTO**: 8 **LFOs** and the list of what they move, and **AUTO**: curves that move knobs over the pattern or the song.
+- **MIX/FX**: the final volume of each drum, the drum effect **PUNCH**, the compressor and the limiter.
+- **QL/SETUP**: **Q-LINKS**, two layers of 16 knobs, and the key **LAYOUT** to choose what each one turns. **SETUP** has MIDI out, count-in, pad sound, pad lights and the volume, and its key **RESET** puts all of Steg back to new (tap it, then tap YES).
+
+What belongs to a pattern, and what to the whole project? The [manual](docs/MANUAL.md#what-is-saved-where-pattern-song-project) has a table.
 
 | SOUNDS | M GROUPS |
 | --- | --- |
@@ -196,7 +236,7 @@ The MPC shows six buttons at once and scrolls to the others with < and >.
 
 | NAME | RENAME a pattern |
 | --- | --- |
-| ![The NAME page](docs/screenshots/name.png) | ![Renaming a pattern](docs/screenshots/rename.png) |
+| ![The keyboard of NAME](docs/screenshots/name.png) | ![Renaming a pattern](docs/screenshots/rename.png) |
 
 | PUNCH | Compressor and limiter |
 | --- | --- |
@@ -217,6 +257,7 @@ Every control is explained in the [manual](docs/MANUAL.md).
 | Problem | Check |
 | --- | --- |
 | Steg is not in the browser | The folders' place and both switches from [Install](#install), then restart the MPC |
+| The Q-Links turn the wrong things | The project is from 1.2.5 or older: start a new one, see [Update](#update-from-an-older-version). In a new project, restart the MPC once |
 | A keyboard sets steps | MIDI Input Port of the Steg track: choose the pads, not All Ports |
 | The main encoder does not move through the drums | Tap a drum in the list on TRACKS once |
 | A kit does not load | Copy-protected kits and instruments (keygroups) can't be loaded, even if their preview plays. If it says KIT PROTECTED?, please report what stands behind it and the name of the expansion |

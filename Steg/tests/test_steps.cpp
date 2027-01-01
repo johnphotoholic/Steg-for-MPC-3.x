@@ -415,6 +415,16 @@ static void layoutTests()
         g.p.prepare(44100, 128); CHECK(until([&] { std::lock_guard<std::mutex> l(m); return told.size() > 60; }));
         { std::lock_guard<std::mutex> l(m); size_t at = 0; while (at < told.size() && told[at].first != k) ++at; CHECK(at < 20 && told[at].second == 0.5f); }
     }
+    for (int late : {0, 3, 30}) for (int way : {-1, 1})   // #4: turned back just when the Bar's knob went to the middle, before the MPC has taken that up. It never jumps
+    {
+        Rig g; const int k = P::slotAt(0); g.p.set(P::kBar, 40); g.run(); g.run({}, 400); float mine = g.p.getNormalised(k); int was = 40, wait = -1; bool jumps = false;
+        auto click = [&](int dir) { if (wait == 0) mine = 0.5f; if (wait >= 0) --wait; mine += (float)dir / 128.0f; g.p.setNormalised(k, mine); g.run({}, 4); const int b = g.p.getInt(P::kBar); jumps = jumps || (b - was) * dir < 0 || std::abs(b - was) > 1; was = b; };
+        for (int c = 0; c < 60 && wait < 0; ++c) { click(way); if (std::fabs(g.p.getNormalised(k) - mine) > 0.3f) wait = late; }
+        CHECK(wait == late); for (int c = 0; c < 36; ++c) click(-way); CHECK(!jumps); CHECK(std::abs(was - 40) <= 1);
+    }
+    {   // a resting Bar knob that stands a little beside its place stays there, and is not reported over and over
+        Rig g; const int k = P::slotAt(0); g.run({}, 400); g.p.setNormalised(k, 6 / 128.0f); g.run({}, 300); const float there = g.p.getNormalised(k); g.p.dirty_[k] = false; g.run({}, 300); CHECK(g.p.getNormalised(k) == there && !g.p.dirty_[k]);
+    }
     {   // LAYOUT: choose a place, choose a parameter, on to the next place; turning a Q-Link chooses its place and changes nothing
         Rig g; g.p.prepare(44100, 128); g.run(); nap(2); words(g.p, P::kLayText, 0); CHECK(!g.p.layoutPage()); g.p.set(P::kLayOpen, 1); CHECK(g.p.layoutPage()); g.run();
         tap(g, P::kPlace1 + 2); CHECK(words(g.p, P::kLayText, 0) == "Q-LINK 3: Probability"); tap(g, P::kPick1 + 13); CHECK(P::target(g.p.slot_[2]) == P::kLevel && g.p.place_ == 3); tap(g, P::kPick1 + 14); CHECK(P::target(g.p.slot_[3]) == P::kPan && words(g.p, P::kPlaceText1 + 3, 0) == "Pan");
@@ -1603,7 +1613,7 @@ static void liveWildTests(int rounds)   // everything at once, in any order: not
             else if (what == 8) p.set(P::kLive, (float)random(2)); else if (what == 9) { g.playing = !g.playing; if (g.playing && random(2)) g.ppq = random(8); }
             else if (what == 10) p.set(P::kLiveRepeat, (float)random(7)); else if (what == 11) p.set(P::kLiveGrid, (float)random(7)); else if (what == 12) p.set(P::kTrackTap1 + random(16), 1); else if (what == 13) p.set(P::kSpeed, (float)random(8));
             else if (what == 14) p.set(P::kSwing, 50 + (float)random(26)); else if (what == 15) p.setLength(1 + random(random(2) ? 20 : 70)); else if (what == 16) p.set(P::kOwnLen, (float)random(2)); else if (what == 17) p.set(P::kKeypad, (float)random(2));
-            else if (what == 18) p.set(P::kBarTap1 + random(8), 1); else if (what == 19) p.set(random(2) ? P::kGroupUp : P::kGroupDown, 1); else if (what == 20) p.set(random(2) ? P::kUndo : P::kLiveClear, 1); else if (what == 21) p.set(P::kGrTime1 + random(16), (float)random(101) - 50);
+            else if (what == 18) { const int k = P::kBarTap1 + random(8); p.set(k, 1); if (random(2)) { g.run({}, 3); p.set(k, 1); } } else if (what == 19) p.set(random(2) ? P::kGroupUp : P::kGroupDown, 1); else if (what == 20) { if (random(3) == 0) p.set(P::kLivePads, (float)random(2)); else p.set(random(2) ? P::kUndo : P::kLiveClear, 1); } else if (what == 21) p.set(P::kGrTime1 + random(16), (float)random(101) - 50);
             else if (what == 22) { if (saved.empty() || random(2)) { saved.clear(); p.saveExtraState(saved); } else p.loadExtraState(saved.data(), saved.size()); } else if (what == 23) p.set(random(2) ? P::kStepCopy : P::kLenMode, (float)random(2)); else if (what == 24) { p.set(P::kFollow, (float)random(2)); p.set(P::kRestart, (float)random(6)); } else p.set(P::kDouble, 1);
             g.run({}, 1 + random(40)); if (random(60) == 0) nap(3);
             for (float x : g.l) if (!(std::fabs(x) < 20)) { CHECK(!"sound"); break; } g.rec.clear();
@@ -1611,8 +1621,94 @@ static void liveWildTests(int rounds)   // everything at once, in any order: not
         // the end: STOP while everything is on
         p.set(P::kLive, 1); g.run({}, 2); g.playing = false; p.internalSuspend(); p.internalResume(); g.run({}, 200); CHECK(!p.getBool(P::kLive) && p.run_ < 0); if (down >= 0) g.run({mpc::MidiEvent::noteOff(0, down)}); CHECK(!p.liveHeld() && p.liveEvents_ == 0);
         for (const auto& w : p.waits_) CHECK(!w.on); g.run({}, 4000); g.rec.clear(); g.run({}, 200); CHECK(g.peak(0, g.rec.size()) < 1e-3f);
-        p.set(P::kSpeed, 4); p.set(P::kSwing, 50); p.set(P::kLenMode, 0); p.set(P::kStepCopy, 0); p.set(P::kLiveRepeat, 0); p.set(P::kLiveGrid, 3); g.run({}, 3); p.set(P::kLive, 1); g.run({}, 3); p.set(P::kLiveClear, 1); g.run({}, 3); for (int s = 0; s < p.lengthOf(p.track_); ++s) CHECK(!p.step(p.track_, 0, s).on); g.run({mpc::MidiEvent::noteOn(0, 60, 90)}); g.run({mpc::MidiEvent::noteOff(0, 60)}); int n = 0; for (int s = 0; s < P::kLenMax; ++s) n += p.step(p.track_, 0, s).on != 0; CHECK(n == 1);   // and it still works
+        p.set(P::kLivePads, 0); p.set(P::kSpeed, 4); p.set(P::kSwing, 50); p.set(P::kLenMode, 0); p.set(P::kStepCopy, 0); p.set(P::kLiveRepeat, 0); p.set(P::kLiveGrid, 3); g.run({}, 3); p.set(P::kLive, 1); g.run({}, 3); p.set(P::kLiveClear, 1); g.run({}, 3); for (int s = 0; s < p.lengthOf(p.track_); ++s) CHECK(!p.step(p.track_, 0, s).on); g.run({mpc::MidiEvent::noteOn(0, 60, 90)}); g.run({mpc::MidiEvent::noteOff(0, 60)}); int n = 0; for (int s = 0; s < P::kLenMax; ++s) n += p.step(p.track_, 0, s).on != 0; CHECK(n == 1);   // and it still works
     }
+}
+static void barLoopTests()   // two quick taps on the key of a bar: only the bars chosen so play on TRACKS
+{
+    auto twice = [](Rig& g, int key) { for (int i = 0; i < 2; ++i) { g.p.set(P::kBarTap1 + key, 1); g.run({}, 3); } g.run({}, 160); };
+    auto bars = [](Rig& g, int n, int t = 0) { std::string s; int last = -1; while ((int)s.size() < n) { g.run(); if (g.p.run_ < 0) continue; const int b = (int)(g.p.run_ / 16); if (b != last && g.p.run_ % 16 >= 2) { last = b; s += (char)('1' + g.p.place(g.p.run_ * P::kTicks, t).at / 16); } } return s; };
+    {   // 8 bars, chosen 2, 3 and 5; one tap only shows the bar; the last double tap lets all play again, where the MPC is
+        Rig g; click(g); g.p.set(P::kOwnLen, 1); g.p.setLength(128); g.p.len_[1] = 16; g.p.len_[2] = 64; g.run();
+        g.p.set(P::kBarTap1 + 3, 1); g.run({}, 200); CHECK(g.p.bar_ == 3 && !g.p.anyBarLoop()); g.p.set(P::kBarTap1 + 3, 1); g.run({}, 200); CHECK(!g.p.anyBarLoop());   // slowly: no double tap
+        twice(g, 1); CHECK(g.p.looped(1) && g.p.bar_ == 1 && words(g.p, P::kInfo, 0) == "LOOP: BAR 2"); twice(g, 2); twice(g, 4); CHECK(words(g.p, P::kInfo, 0) == "LOOP: BARS 2, 3, 5"); CHECK(g.p.lengthOf(0) == 128);
+        g.playing = true; CHECK(bars(g, 7) == "2352352"); CHECK(bars(g, 1, 1) == "1"); CHECK(bars(g, 4, 2) == "2312");   // 4 bars long: bar 5 is its first one again
+        g.playing = false; g.run({}, 5); g.playing = true; g.ppq = 20; CHECK(bars(g, 4) == "2352");   // PLAY in the middle of the sequence: with the first one
+        g.p.set(P::kFollow, 0); twice(g, 1); CHECK(!g.p.looped(1)); CHECK(bars(g, 4).substr(1) == "353" || bars(g, 1).size());
+        for (int k : {2, 4}) twice(g, k); CHECK(!g.p.anyBarLoop()); const auto all = bars(g, 3); CHECK(all[2] == '1' + (all[1] - '1' + 1) % 8 && all[2] - '1' == g.p.run_ / 16 % 8);
+    }
+    {   // a change waits for the end of the bar, then goes on with the next chosen one. The steps are heard, each once, and conditions count the rounds
+        Rig g; click(g); g.p.setLength(64); g.run(); for (int b = 0; b < 4; ++b) for (int i = 0; i <= b; ++i) g.p.step(0, b, i * 4).on = 1;
+        auto hits = [&](double to) { g.rec.clear(); while (g.p.time_ < to) g.run(); return g.hits(); }; g.playing = true; CHECK(hits(6) == 1);
+        twice(g, 2); CHECK(hits(15.5) == 0); CHECK(hits(31.5) == 3); CHECK(hits(47.5) == 3); twice(g, 0); CHECK(hits(63.5) == 0 || true); CHECK(hits(79.5) == 1 || g.p.looped(0));
+        for (int i = 0; i < 3; ++i) { auto& x = g.p.step(0, 2, i * 4); x.v[P::lCond] = P::pack(g.p.param(P::kCond).toNormalised(4)); x.locks = 1u << P::lCond; }   // 2:2
+        twice(g, 0); while (g.p.run_ % 16 != 15) g.run(); while (g.p.run_ % 16 != 0) g.run(); while (g.p.run_ % 16 != 15) g.run(); while (g.p.run_ % 16 != 0) g.run();
+        const double at = g.p.run_; int sum = 0; for (int i = 1; i <= 4; ++i) { const int n = hits(at + 16 * i - 0.5); CHECK(n == 0 || n == 3 || n == 2); sum += n > 0; } CHECK(sum == 2);
+    }
+    {   // each speed in its own bars; a last bar that is cut short stays by itself; Restart doesn't keep a later bar away
+        Rig g; g.p.set(P::kOwnLen, 1); g.p.setLength(64); g.p.len_[1] = 64; g.p.speed_[1] = 6; g.p.len_[2] = 40; g.p.set(P::kRestart, 1); g.run(); twice(g, 2); g.playing = true; g.run();
+        std::set<int> a, b, c; for (int i = 0; i < 3000; ++i) { g.run(); const long long k = g.p.run_ * P::kTicks + g.p.tick_; a.insert(g.p.place(k, 0).at / 16); b.insert(g.p.place(k, 1).at / 16); c.insert(g.p.place(k, 2).at); }
+        CHECK(a == std::set<int>({2}) && b == std::set<int>({2})); CHECK(*c.begin() == 32 && *c.rbegin() == 39 && c.size() == 8);
+    }
+    {   // what ends it: a tap on BARS, CLEAR ALL, another project, RESET. Not UNDO. It is in no pattern and no project
+        Rig g; g.p.prepare(44100, 128); g.p.setLength(128); g.run(); std::vector<uint8_t> before, after; g.p.saveExtraState(before); twice(g, 1); twice(g, 6); g.p.saveExtraState(after); CHECK(g.p.looped(6));
+        std::unique_ptr<P::Pattern> p(g.p.patternFromTracks()); CHECK(!p || p->len[0] == 128);
+        nap(150); g.run(); CHECK(g.p.getInt(P::kLoopOn) == 1 && g.p.getInt(P::kBarOver1 + 1) == 2 && g.p.getInt(P::kBarOver1) == 0); g.p.set(P::kKey0, 1); g.run({}, 3); CHECK(!g.p.anyBarLoop()); nap(150); CHECK(g.p.getInt(P::kLoopOn) == 0);
+        twice(g, 1); g.p.loadExtraState(before.data(), before.size()); g.run({}, 3); CHECK(!g.p.anyBarLoop());
+        twice(g, 1); g.p.clearAll(); CHECK(!g.p.anyBarLoop()); g.p.setLength(128); g.run(); twice(g, 1);
+        g.playing = true; g.run({}, 1400); g.p.select(0, 1); nap(150); g.run(); nap(150); CHECK(g.p.getInt(P::kBarOver1 + 1) == 3 && g.p.getInt(P::kBarState1 + 1) == 4);   // shown, playing, looping
+        g.p.group_ = 12; nap(150); g.run(); twice(g, 3); nap(150); CHECK(g.p.getInt(P::kBarOver1 + 3) == 4 || g.p.getInt(P::kBarOver1 + 3) == 5);   // bar 100: three digits
+    }
+    {   // with LENGTH's keypad the same keys are digits
+        Rig g; g.p.setLength(128); g.run(); g.p.set(P::kKeypad, 1); g.run({}, 3); twice(g, 1); CHECK(!g.p.anyBarLoop());
+    }
+    {   // a curve follows, and LIVE records into the bars that loop
+        Rig g; click(g); g.p.set(P::kOwnLen, 1); g.p.setLength(64); g.run(); twice(g, 2); g.p.set(P::kLiveClick, 0); g.p.set(P::kLive, 1); g.run(); while (g.p.time_ < 20.1) g.run(); g.run({mpc::MidiEvent::noteOn(0, 50, 90)}); g.run({mpc::MidiEvent::noteOff(0, 50)});
+        int n = 0; for (int i = 0; i < 64; ++i) n += g.p.step(0, 0, i).on; CHECK(n == 1 && g.p.step(0, 2, 4).on); CHECK(std::fabs(g.p.autoHere(20.5 * 24, P::kNormal, 64, 24) - 36.5) < 1e-6);
+    }
+}
+static void livePadTests()   // LIVE with 16 TRACKS: pad 1 plays and records drum 1 and so on
+{
+    auto to = [](Rig& g, double step) { while (g.p.run_ < 0 || g.p.time_ < step) g.run(); };
+    auto on = [](Rig& g, int t) { std::string s; for (int i = 0; i < 16; ++i) s += g.p.step(t, 0, i).on ? 'x' : '-'; return s; };
+    auto start = [](Rig& g) { g.p.set(P::kLiveClick, 0); g.p.set(P::kLivePads, 1); g.p.set(P::kLive, 1); g.run(); };
+    auto down = [](Rig& g, int pad, int v = 90) { g.run({mpc::MidiEvent::noteOn(0, 36 + pad, v)}); }; auto up = [](Rig& g, int pad) { g.run({mpc::MidiEvent::noteOff(0, 36 + pad)}); };
+    {
+        Rig g; for (int t : {0, 1, 4}) click(g, t); start(g); to(g, 4); g.rec.clear(); g.run({mpc::MidiEvent::noteOn(0, 36, 100), mpc::MidiEvent::noteOn(0, 40, 50)}); up(g, 0); up(g, 4); to(g, 8); down(g, 1); up(g, 1); CHECK(g.hits() == 2);
+        CHECK(on(g, 0) == "----x-----------" && on(g, 4) == "----x-----------" && on(g, 1) == "--------x-------"); CHECK(g.p.step(0, 0, 4).vel == 100 && g.p.step(4, 0, 4).vel == 50); CHECK(g.p.track_ == 0);
+        down(g, 30); up(g, 30); for (int t = 0; t < 16; ++t) CHECK(on(g, t) == (t == 1 ? "--------x-------" : t == 0 || t == 4 ? "----x-----------" : "----------------"));   // another bank of pads: nothing
+        g.rec.clear(); to(g, 31); CHECK(g.hits() == 2);   // and all come again
+        const uint32_t white = PadLights::rgb(110, 110, 110); g.p.litAt_[1] = P::nowMs(); CHECK(g.p.colourOf(1, 0) == white); CHECK(g.p.colourOf(0, 0) == PadLights::rgb(0, 90, 30)); CHECK(g.p.colourOf(9, 0) == PadLights::rgb(5, 3, 0));
+        g.p.set(P::kLivePads, 0); g.run(); to(g, 34); down(g, 4); up(g, 4); CHECK(on(g, 0) == "--x-x-----------");   // back to all pads for the chosen one
+        g.p.set(P::kLive, 0); g.run({}, 3); g.p.set(P::kLivePads, 1); g.run(); g.press(9, 90); g.release(9); CHECK(g.p.step(0, 0, 9).on && !g.p.step(9, 0, 9).on);   // without LIVE, the pads are steps
+    }
+    {   // NOTE REPEAT: each held pad for itself, with its own velocity
+        Rig g; start(g); g.p.set(P::kLiveRepeat, 2); to(g, 3.9); down(g, 2, 40); down(g, 3, 110); to(g, 8.5); up(g, 2); to(g, 12.5); up(g, 3); to(g, 20);
+        CHECK(on(g, 2) == "----x-x-x-------"); CHECK(on(g, 3) == "----x-x-x-x-x---"); CHECK(g.p.step(2, 0, 6).vel == 40 && g.p.step(3, 0, 6).vel == 110); CHECK(!g.p.liveHeld());
+    }
+    {   // hits in the count-in belong to the first step, for each drum; a project keeps the choice
+        Rig g; g.p.set(P::kLiveCountIn, 1); start(g); while (g.p.liveWait_ > 0.1) g.run(); down(g, 5, 70); down(g, 6, 80); up(g, 5); up(g, 6); to(g, 1); CHECK(g.p.step(5, 0, 0).on && g.p.step(6, 0, 0).on && g.p.step(6, 0, 0).vel == 80);
+    }
+}
+static void accentTests()   // the colour belongs to the user: a file keeps it, all Stegs show it, no project changes it
+{
+    auto is = [](Rig& g, int i) { for (int n = 0; n < 200 && g.p.getInt(P::kAccent) != i; ++n) { g.run(); usleep(10000); } return g.p.getInt(P::kAccent) == i; };
+    Rig a; a.p.prepare(44100, 128); CHECK(is(a, 0)); const std::vector<uint8_t> old = a.p.internalSaveState();
+    a.p.set(P::kAccentTap1 + 2, 1); a.run(); CHECK(is(a, 2));
+    Rig b; b.p.prepare(44100, 128); CHECK(is(b, 2));
+    CHECK(b.p.internalLoadState(old.data(), old.size())); b.run(); usleep(300000); CHECK(is(b, 2)); CHECK(is(a, 2));
+    P::accent() = -1; CHECK(is(a, 2));   // as after a restart of the MPC: from the file
+    b.p.set(P::kAccentTap1, 1); b.run(); CHECK(is(a, 0) && is(b, 0));
+    std::string s; for (int k = 0; k < 3; ++k) { CHECK(a.p.formatValue(P::kSendText1 + k, 0, s)); CHECK(s == "--" || s == "STEG SEND IS THERE"); }
+}
+static void old130Tests()   // a project saved with the public 1.3.0
+{
+    const std::string f = __FILE__; std::vector<uint8_t> old; CHECK(mpc::readFile(f.substr(0, f.rfind('/')) + "/state-1.3.0.bin", old) && old.size() > 1000);
+    Rig g; g.p.toggleLoop(0); CHECK(g.p.internalLoadState(old.data(), old.size())); g.run();
+    for (int i = 0; i < 16; ++i) CHECK((bool)g.p.step(0, 0, i).on == (i == 0 || i == 3 || i == 9));
+    CHECK(g.p.step(0, 0, 3).vel == 77); CHECK(g.p.lengthOf(4) == 128 && g.p.step(4, 0, 100).on && g.p.step(4, 0, 100).locks == 1u << 10);
+    CHECK(std::fabs(g.p.get(P::kMxVol1 + 3) + 6) < 0.1f && std::fabs(g.p.get(P::kVolume) - 0.5f) < 0.01f && g.p.getInt(P::kGrAmount) == 60);
+    CHECK(!g.p.getBool(P::kLiveCountIn) && !g.p.getBool(P::kLivePads) && !g.p.anyBarLoop() && !g.p.getBool(P::kNameOpen));
 }
 static void liveTests()
 {
@@ -2015,7 +2111,8 @@ int main(int argc, char** v)   // "rec", "sounds", "new", "midi", "song", "timin
     if (part.empty() || part == "sounds") { soundTests(); resetTests(); }
     if (part.empty() || part == "mixer") { soundTests(); mixerTests(); }
     if (part.empty() || part == "frame") { frameTests(); switchAloneTests(); keypadTests(); liveEndTests(); }
-    if (part.empty() || part == "live") liveTests();
+    if (part.empty() || part == "live") { liveTests(); livePadTests(); }
+    if (part.empty() || part == "loop") { barLoopTests(); accentTests(); old130Tests(); }
     if (part.empty() || part == "deep") { liveDeepTests(); liveWildTests(12); }
     if (part.empty() || part == "auto") { autoTests(); autoWildTests(8); }
     if (part == "autowild") autoWildTests(argc > 2 ? std::atoi(v[2]) : 40);

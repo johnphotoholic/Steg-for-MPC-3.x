@@ -1,5 +1,19 @@
 # Changes
 
+## 1.3.1 (January 2027)
+
+Projects from 1.3 keep working. All pages and Q-Links are where they were.
+
+- **Loop bars on TRACKS:** two quick taps on a bar key, and only this bar plays. Add more bars the same way, for example 2, 3 and 5. Two arrows around the number show it. A tap on the display BARS ends all loops. Patterns, the song and the project stay whole.
+- **TRACKS:** a frame around the shown bar while it plays.
+- **LIVE:** the new key PADS chooses what the pads play: ONE TRACK, as before, or 16 TRACKS, each pad its own drum. Both are recorded.
+- **BEATS and GROOVE:** the lists look like a display, and the chosen row is always green.
+- **New colours:** what plays, what asks SURE?, LIVE, PLAY SONG and ALL are pink now. Steps with a lock are violet, on the pads and on AUTO. Recordings, MUTE and SOLO keep their colours.
+- **Your colour:** choose PINK, ORANGE, BLUE or GREY on SETUP. It counts for all projects.
+- **SETUP** is arranged anew, with the three sends below each other. RESET asks SURE? like all other keys.
+- The Q-Link for the bars no longer jumps by 3 or 4 bars when you turn it back just as its knob returns to the middle (#4). While it rests, it no longer reports itself to the MPC all the time.
+- **MPCs with four Q-Links:** the MPC's orange frame should no longer stay visible while LAYOUT or the keyboard for names is open. This is not confirmed on such an MPC yet.
+
 ## 1.3 (January 2027)
 
 1.2.6 to 1.2.9 were test builds. They were not published.

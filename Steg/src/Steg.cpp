@@ -49,7 +49,7 @@
 class Steg : public mpc::Plugin
 {
 public:
-    static constexpr int kSteps = 16, kTracks = 16, kBeatFrames = 20, kColumns = 96, kMeter = 24, kLetters = 37, kNameKeys = 45, kBarMax = 128, kGroup = 16, kShownBars = 8, kGroups = 8, kPatterns = 32, kParts = 64, kSongRows = 6, kSlots = 32, kPlaces = 16, kTargets = 31, kFirstTargets = 28, kSpeeds = 8, kLfos = 8, kWaves = 8, kMods = 32, kModRows = 5, kBtRows = 10, kGrRows = 5, kGoals = 26, kLenMax = kBarMax * kSteps;
+    static constexpr int kSteps = 16, kTracks = 16, kBeatFrames = 20, kColumns = 96, kMeter = 24, kLetters = 37, kNameKeys = 45, kBarMax = 128, kGroup = 16, kShownBars = 8, kGroups = 8, kPatterns = 32, kParts = 64, kSongRows = 6, kSlots = 32, kPlaces = 16, kTargets = 31, kFirstTargets = 28, kSpeeds = 8, kLfos = 8, kWaves = 8, kMods = 32, kModRows = 5, kBtRows = 10, kGrRows = 5, kGoals = 26, kAccents = 4, kLenMax = kBarMax * kSteps;
     static constexpr int kAuRows = 5, kAuMini = 14, kAuCols = 144, kAuBits = 18, kAuBlocks = 9, kAuTicks = 8, kAuCats = 6, kAuPicks = 28, kAuHeights = 57, kAutoSong = 512 * kSteps;   // the page AUTO; the song is automated up to its bar 512
     // The numbers are permanent: projects and the screen pages use them. New ones go at the end.
     enum
@@ -88,7 +88,7 @@ public:
         kAuKnob1, kAuDraw1 = kAuKnob1 + kSteps, kAuText = kAuDraw1 + kSteps, kAuTitle, kAuCount, kAuValue, kAuWhere, kAuWheel, kAuRow1, kAuTap1 = kAuRow1 + kAuRows, kAuState1 = kAuTap1 + kAuRows, kAuOn1 = kAuState1 + kAuRows, kAuName1 = kAuOn1 + kAuRows, kAuWho1 = kAuName1 + kAuRows,
         kAuMini1 = kAuWho1 + kAuRows, kAuCol1 = kAuMini1 + 70, kAuLock1 = kAuCol1 + kAuCols, kAuBand1 = kAuLock1 + kAuBits, kAuPlay1 = kAuBand1 + kAuBits, kAuWash1 = kAuPlay1 + kAuBlocks, kAuTick1 = kAuWash1 + kAuBlocks,
         kAuScope = kAuTick1 + kAuTicks, kAuPrev, kAuNext, kAuZoom, kAuRec, kAuRecLook, kAuCountIn, kAuPass, kAuSmooth, kAuCopy, kAuPaste, kAuLearn, kAuClear, kAuRemove, kAuBig,
-        kAuCat1, kAuCatState1 = kAuCat1 + kAuCats, kAuPick1 = kAuCatState1 + kAuCats, kAuPickState1 = kAuPick1 + kAuPicks, kAuPickText1 = kAuPickState1 + kAuPicks, kAuAddText = kAuPickText1 + kAuPicks, kRecCrop, kRecNorm, kRecAuto, kFadeIn, kFadeOut, kAuAdd, kMxAll, kMxPunch1, kAuTrack1 = kMxPunch1 + kTracks, kAuTrackState1 = kAuTrack1 + kTracks, kAuAll = kAuTrackState1 + kTracks, kAuAllState, kAuSeveral, kAuSeveralState, kNameOpen, kGrTurn, kGrKnob1, kLayOpen = kGrKnob1 + kSteps, kLayText2, kLiveCountIn, kLiveCount, kListTap1, kTrNameOpen = kListTap1 + kTracks, kTrNameText, kGrStyleWheel, kGrStyleRow1, kGrStyleState1 = kGrStyleRow1 + kGrRows, kGrStylePrev = kGrStyleState1 + kGrRows, kGrStyleNext, kGrNew, kGrSaveNew, kNumParams   // Bar Dots: the small pictures in the bar keys, 8 steps of a drum each, a bit for each step
+        kAuCat1, kAuCatState1 = kAuCat1 + kAuCats, kAuPick1 = kAuCatState1 + kAuCats, kAuPickState1 = kAuPick1 + kAuPicks, kAuPickText1 = kAuPickState1 + kAuPicks, kAuAddText = kAuPickText1 + kAuPicks, kRecCrop, kRecNorm, kRecAuto, kFadeIn, kFadeOut, kAuAdd, kMxAll, kMxPunch1, kAuTrack1 = kMxPunch1 + kTracks, kAuTrackState1 = kAuTrack1 + kTracks, kAuAll = kAuTrackState1 + kTracks, kAuAllState, kAuSeveral, kAuSeveralState, kNameOpen, kGrTurn, kGrKnob1, kLayOpen = kGrKnob1 + kSteps, kLayText2, kLiveCountIn, kLiveCount, kListTap1, kTrNameOpen = kListTap1 + kTracks, kTrNameText, kGrStyleWheel, kGrStyleRow1, kGrStyleState1 = kGrStyleRow1 + kGrRows, kGrStylePrev = kGrStyleState1 + kGrRows, kGrStyleNext, kGrNew, kGrSaveNew, kBarOver1, kLoopOn = kBarOver1 + kShownBars, kLivePads, kSendText1, kSendText4 = kSendText1 + SendBus::kSends, kAccent, kAccentTap1, kNumParams = kAccentTap1 + kAccents   // Bar Dots: the small pictures in the bar keys, 8 steps of a drum each, a bit for each step
     };
     // The Q-Links 1 to 16 have the numbers that their parameters had up to 0.6: the MPC keeps the numbers of its knobs with the
     // project, so in an old one the knobs find the layout too. Those parameters took the free places in the row of the slots.
@@ -118,7 +118,7 @@ public:
         i.name = "Steg";
         i.vendor = "yourmind music";
         i.uniqueId = MPC_FOURCC('M', 'g', 'I', 'l');   // == "uid" in plugin.json
-        i.version = 1300;
+        i.version = 1310;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -534,6 +534,12 @@ public:
         addParam(hidden(button("grstylenext", "Groove Styles On")));
         addParam(hidden(button("grnew", "Groove New")));
         addParam(hidden(choiceParam("grsavenew", "Groove Save New", {"own", "new"}, 1)));   // SAVE writes over your own groove, or makes a new one
+        numbered("barover", "Bar Over", kShownBars, [](const char* id, const char* name) { return choiceParam(id, name, {"none", "plays", "loop", "loop plays", "wide loop", "wide loop plays"}, 0); });   // over the key of a bar: a frame if the shown bar plays, arrows around the number if it loops (wide: three digits)
+        addParam(hidden(choiceParam("loopon", "Loop On", {"off", "on"}, 0)));   // some bars loop
+        addParam(hidden(boolParam("livepads", "Live Pads", false)));   // LIVE: all pads play the chosen drum, or each pad its own
+        numbered("sendtext", "Send Text", SendBus::kSends + 1, text);   // SETUP: each send, and how many Stegs there are
+        addParam(hidden(choiceParam("accent", "Accent", {"PINK", "ORANGE", "BLUE", "GREY"}, 0)));
+        numbered("accenttap", "Accent Tap", kAccents, button);
         std::fill(autoIndex_, autoIndex_ + kNumParams, (int8_t)-1);
         for (int g = 0; g < automation::kGlobals; ++g) autoIndex_[autoGlobals()[g]] = (int8_t)g;
         for (auto& l : lane_a_[0]) l.make(kLenMax * automation::kDots);
@@ -602,6 +608,7 @@ public:
         if (autoRec_ != 0) autoStop_ = clock_;
         if (!applyState() && held_.load() != 0) { held_ = 0; showView(); }
         for (int k = 0; k <= kLocks; ++k) shown_[k] = getNormalised(knob(k));
+        forgetTold();
         for (int i = 0; i < kSlots; ++i) { slotSeen_[i] = slotHost_[i] = getNormalised(slotAt(i)); slotAt_[i] = -1000000; }
         for (int s = 0; s < kSteps; ++s) wasOn_[s] = getBool(kStep1 + s);
         for (Voice& v : voices_) v.active = false;
@@ -953,6 +960,7 @@ public:
             case kCoHz: if ((int)std::lround(plain) == 0) std::snprintf(b, sizeof b, "ALL"); else { const float hz = toneHz((int)std::lround(plain)); std::snprintf(b, sizeof b, hz < 1000.0f ? "%.0f Hz" : "%.1f kHz", hz < 1000.0f ? hz : hz * 0.001f); } break;
             case kLightInfo: out = lights_.status(); return true;
             case kSendInfo: out = sendText(); return true;
+            case kSendText1: case kSendText1 + 1: case kSendText1 + 2: case kSendText4: out = sendRow(index - kSendText1); return true;
             case kMidiInfo: out = midiText(); return true;
             case kTrackText: out = std::to_string(track_ + 1) + "  " + trackName(track_, 24); return true;
             case kBarInfo: if (keysOpen_) return out.clear(), true; std::snprintf(b, sizeof b, "%d - %d", group_ * kShownBars + 1, (group_ + 1) * kShownBars); break;
@@ -1203,15 +1211,94 @@ private:
     // How long a track's pattern is, in steps. The switch ALL / TRACK has no say in it: it only tells for whom the next change is.
     int lengthOf(int t) const { const int own = len_[t]; return own > 0 ? own : common_.load(); }
     int barsOf(int t) const { return (lengthOf(t) + kSteps - 1) / kSteps; }
-    struct Place { int at; long long pass; bool off; };   // off: the second one of two steps, which swing plays later
+    struct Place { int at; long long pass; bool off, loop = false; };   // off: the second one of two steps, which swing plays later
     // Where a track is after so many ticks, and how often it has gone around. Restart brings tracks with own lengths together.
-    Place place(long long ticks, int t) const { return place(ticks, lengthOf(t), getInt(kRestart), ticksOf(speed_[t])); }
+    Place place(long long ticks, int t) const
+    {
+        const long long n = ticks / ticksOf(speed_[t]);
+        if (const Loop* l = loopNow(speed_[t], n / kSteps)) return {loopAt(*l, l->barAt(n / kSteps), (int)(n % kSteps), lengthOf(t), ticksOf(speed_[t])), 0, (n & 1) != 0, true};
+        return place(ticks, lengthOf(t), getInt(kRestart), ticksOf(speed_[t]));
+    }
     static Place place(long long ticks, long long len, int restart, int size)
     {
         const long long again = restart > 0 ? (long long)(kSteps * kTicks / size) << (restart - 1) : 0, n = ticks / size;
         const bool off = (n & 1) != 0;
         if (again == 0) return {(int)(n % len), n / len, off};
         return {(int)(n % again % len), n / again * ((again + len - 1) / len) + n % again / len, off};
+    }
+    // ---- The loop of chosen bars on TRACKS: only these bars play, in their order. It is for working on them: patterns, the song and the
+    // project know nothing of it. Each drum counts in bars of its own speed, so all drums of one speed are in the same bar. A change waits
+    // for the end of the bar that plays; until then the one before counts.
+    struct Loop
+    {
+        int n = 0, first = 0;          // how many bars, 0 = all play; the one it begins with
+        long long from = 0;            // from this bar since PLAY on
+        uint8_t bar[kBarMax] = {};
+        long long round(long long b) const { return std::max(0ll, b - from) + first; }
+        int barAt(long long b) const { return bar[round(b) % n]; }
+    };
+    const Loop* loopNow(int speed, long long bar) const { const Loop* l = loop_[speed]; if (bar < l->from) ++l; return l->n > 0 ? l : nullptr; }
+    int loopAt(const Loop&, int b, int s, int len, int size) const   // the step of a drum at step s of bar b
+    {
+        int from = b * kSteps;
+        if (from < len) return from + s % std::min((int)kSteps, len - from);   // also a bar that the end cuts short stays by itself
+        if (const int r = getInt(kRestart); r > 0) from = (int)(from % ((long long)(kSteps * kTicks / size) << (r - 1)));
+        return (from + s) % len;                                               // a shorter drum: what it plays there without the loop
+    }
+    long long loopPass(long long ticks, int t, int at) const   // how often this step has played since the loop began, for the conditions
+    {
+        const int size = ticksOf(speed_[t]), len = lengthOf(t);
+        const long long n = ticks / size, now = n / kSteps;
+        const Loop* l = loopNow(speed_[t], now);
+        if (!l) return 0;
+        auto in = [&](int b, int end) { int c = 0; for (int s = 0; s < end; ++s) c += loopAt(*l, b, s, len, size) == at; return c; };
+        const long long k = l->round(now);
+        long long whole = 0, sum = in(l->bar[k % l->n], (int)(n % kSteps));
+        for (int i = 0; i < l->n; ++i)
+        {
+            const int c = in(l->bar[i], kSteps);
+            whole += c; sum += (i < k % l->n ? c : 0) - (i < l->first ? c : 0);
+        }
+        return sum + k / l->n * whole;
+    }
+    bool looped(int b) const { return loopMask_[b >> 6].load(std::memory_order_relaxed) >> (b & 63) & 1; }
+    bool anyBarLoop() const { return (loopMask_[0] | loopMask_[1]) != 0; }
+    void toggleLoop(int b) { loopMask_[b >> 6] = loopMask_[b >> 6] ^ 1ull << (b & 63); loopChanged(); note_ = nLooped; }
+    void endLoop() { if (anyBarLoop()) { loopMask_[0] = loopMask_[1] = 0; loopChanged(); } }
+    void loopChanged()
+    {
+        for (int v = 0; v < kSpeeds; ++v)
+        {
+            Loop &l = loop_[v][0], &was = loop_[v][1];
+            const long long now = run_ < 0 ? -1 : (run_ * kTicks + tick_) / (kSteps * ticksOf(v));
+            int here = -1;
+            if (now >= 0)
+            {
+                if (now >= l.from) was = l;
+                if (was.n > 0) here = was.barAt(now);
+                else   // where the longest drum of this speed is
+                {
+                    int t = -1;
+                    for (int k = 0; k < kTracks; ++k) if (speed_[k] == v && (t < 0 || lengthOf(k) > lengthOf(t))) t = k;
+                    if (t >= 0) here = place(now * kSteps * ticksOf(v), lengthOf(t), getInt(kRestart), ticksOf(v)).at / kSteps;
+                }
+            }
+            else was = Loop();
+            l.n = 0; l.first = 0; l.from = now + 1;
+            for (int b = 0; b < kBarMax; ++b) if (looped(b)) l.bar[l.n++] = (uint8_t)b;
+            while (l.first < l.n && l.bar[l.first] <= here) ++l.first;   // on with the next one
+            if (l.first == l.n) l.first = 0;
+        }
+        viewCount_.fetch_add(1, std::memory_order_relaxed);
+    }
+    void loopStarts() { for (int v = 0; v < kSpeeds; ++v) { loop_[v][1] = Loop(); loop_[v][0].first = 0; loop_[v][0].from = run_ * kTicks / (kSteps * ticksOf(v)); } }   // PLAY: with the first one
+    std::string loopText() const
+    {
+        if (!anyBarLoop()) return "LOOP OFF, ALL BARS PLAY";
+        std::string s;
+        int count = 0;
+        for (int b = 0; b < kBarMax; ++b) if (looped(b) && ++count <= 8) s += (s.empty() ? " " : ", ") + std::to_string(b + 1);
+        return (count == 1 ? "LOOP: BAR" : "LOOP: BARS") + s + (count > 8 ? " ..." : "");
     }
     void setLength(int n)   // of the shown track, or of all
     {
@@ -1378,6 +1465,20 @@ private:
         const int below = getInt(kBar) - 1, above = kBarMax - 1 - below;
         return below <= 5 ? (float)below * kBarTurn : above <= 5 ? 1.0f - (float)above * kBarTurn : 0.5f;
     }
+    float barMove(int i, float v)
+    {
+        float d = v - slotHost_[i];
+        int used = -1;
+        for (int k = 0; k < kTold; ++k) if (const float x = slotTold_[i][k]; x >= 0.0f && std::fabs(v - x) <= std::fabs(d)) { d = v - x; used = k; }
+        for (int k = 0; k <= used; ++k) slotTold_[i][k] = -1.0f;   // it was taken up, so those before it are past, too
+        return d;
+    }
+    void toldSlot(int i, float v)   // the plugin moves this knob: the newest place is the last one
+    {
+        for (int k = 1; k < kTold; ++k) slotTold_[i][k - 1] = slotTold_[i][k];
+        slotTold_[i][kTold - 1] = v;
+    }
+    void forgetTold() { for (auto& x : slotTold_) for (float& v : x) v = -1.0f; }
     void readSlots()
     {
         const bool choosing = layoutPage();
@@ -1386,8 +1487,9 @@ private:
             const float v = getNormalised(slotAt(i));
             float d = v - slotSeen_[i];
             if (std::fabs(d) <= 1e-5f) continue;
-            // After the plugin has moved the knob, the MPC can still count from where it was (see Encoder): the smaller movement is the real one.
-            if (target(slot_[i]) == kBar && std::fabs(slotSeen_[i] - slotHost_[i]) > 0.1f && std::fabs(v - slotHost_[i]) < std::fabs(d)) d = v - slotHost_[i];
+            // After the plugin has moved the knob, the MPC can go on counting from where it was for a while, also back and forth, before it
+            // takes up the new place. So all places it can count from are kept, and the smallest movement is the real one (#4).
+            if (target(slot_[i]) == kBar) d = barMove(i, v);
             slotSeen_[i] = slotHost_[i] = v;
             dirty_[slotAt(i)].store(false, std::memory_order_release);   // the MPC knows the newest value. A report that still waited would take the knob back to an older one
             const bool again = clock_ - slotAt_[i] < (long long)((target(slot_[i]) == kBar ? 1.0 : 0.7) * sr_);   // the Bar takes many clicks, so a short pause doesn't lose those before it
@@ -1424,7 +1526,7 @@ private:
             if (!bar) continue;
             // The knob comes to its end long before the last bar. It would stand still there until it rests, so it goes back to the middle.
             const float below = (float)(getInt(kBar) - 1) * kBarTurn + slotMoved_[i], above = (float)(kBarMax - getInt(kBar)) * kBarTurn - slotMoved_[i];
-            if ((v < 0.15f && v < below - 0.004f) || (v > 0.85f && 1.0f - v < above - 0.004f)) { showN(slotAt(i), 0.5f); slotSeen_[i] = getNormalised(slotAt(i)); slotMiddle_[i].store(true, std::memory_order_release); }
+            if ((v < 0.15f && v < below - 0.004f) || (v > 0.85f && 1.0f - v < above - 0.004f)) { setNormalised(slotAt(i), 0.5f); toldSlot(i, 0.5f); slotSeen_[i] = getNormalised(slotAt(i)); slotMiddle_[i].store(true, std::memory_order_release); }
         }
     }
     void rememberTargets()
@@ -1442,6 +1544,8 @@ private:
             if (slotWrote_[i] < 0.0f && std::fabs(getNormalised(slotAt(i)) - want) <= 1e-6f) want += want > 0.5f ? -4e-6f : 4e-6f;
             if (want == slotWrote_[i] && clock_ - slotAt_[i] < (long long)(0.7 * sr_)) continue;
             const bool chosen = slotWrote_[i] < 0.0f;
+            if (target(a) == kBar && want == slotWrote_[i] && slotRest_[i] == slotAt_[i]) continue;   // it rests and has said so. Said again and again, the MPC could be taken back while a new turn begins
+            slotRest_[i] = slotAt_[i];
             if (const float is = getNormalised(slotAt(i)); a != 0 && !chosen && target(a) == kStretch && std::min(stretch::kChoices - 1, (int)(is * stretch::kChoices)) == getInt(kStretch))
             {
                 slotWrote_[i] = want; slotSeen_[i] = is; continue;   // it stands well: slow turns must not start over
@@ -1449,7 +1553,7 @@ private:
             slotWrote_[i] = want;
             // The Bar's knob only moves far or not at all: after a small move, it would not be clear from where the MPC counts on.
             if (const float is = getNormalised(slotAt(i)); !chosen && target(a) == kBar && std::fabs(is - want) <= 0.1f && is != want) want = is + (is > 0.5f ? -4e-6f : 4e-6f);
-            if (std::fabs(getNormalised(slotAt(i)) - want) > 1e-6f) showN(slotAt(i), want);
+            if (std::fabs(getNormalised(slotAt(i)) - want) > 1e-6f) { showN(slotAt(i), want); if (target(a) == kBar) toldSlot(i, want); }
             slotSeen_[i] = getNormalised(slotAt(i));
         }
     }
@@ -1691,6 +1795,7 @@ private:
         show(kOwnLen, (float)p.own); wasOwn_ = p.own != 0;
         show(kRestart, (float)p.restart);
         if (p.grooved) { showGroove(p.feel); endAuto(aStopped); takeCurves(0, p.curves); }   // a beat has none and leaves the page as it is
+        endLoop();
         select(track_, 0);
         note_ = nOpened;
     }
@@ -1782,7 +1887,7 @@ private:
         for (auto& n : len_) n = getBool(kOwnLen) ? (int)kSteps : 0;
         for (int t = 0; t < kTracks; ++t) { speed_[t] = kNormal; swing_[t] = kNoSwing; }
         endAuto(aStopped); takeCurves(0, {});
-        dropRolls();
+        dropRolls(); endLoop();
         select(track_, 0);
         note_ = nAllCleared;
     }
@@ -1939,7 +2044,16 @@ private:
         if (tapped(kGroupUp) && group_ < kBarMax / kShownBars - 1) { group_ = group_ + 1; viewCount_.fetch_add(1); }
         if (tapped(kTrackDown)) chooseTrack(track_ - 1);
         if (tapped(kTrackUp)) chooseTrack(track_ + 1);
-        for (int i = 0; i < kShownBars; ++i) if (tapped(kBarTap1 + i)) select(track_, group_ * kShownBars + i);
+        if (const bool a = tapped(kKey0), b = tapped(kKeyDel); (a || b) && anyBarLoop()) { endLoop(); note_ = nLooped; }   // the display BARS, where the loop sign is
+        for (int i = 0; i < kShownBars; ++i)
+        {
+            if (!tapped(kBarTap1 + i)) continue;
+            const int b = group_ * kShownBars + i;
+            const bool twice = b == barTap_ && (double)(clock_ - barTapAt_) < 0.4 * sr_;   // two quick taps: this bar loops, or not any more
+            barTap_ = twice ? -1 : b; barTapAt_ = clock_;
+            select(track_, b);
+            if (twice) toggleLoop(b);
+        }
     }
     // LENGTH was tapped twice: the keys of the bars become 1 to 8, those below them 9, 0, DELETE and OK, until OK or another double tap.
     // The MPC's own number pad took only one digit.
@@ -1947,7 +2061,7 @@ private:
     {
         const bool open = getBool(kKeypad);
         if (open != keysOpen_) { keysOpen_ = open; typed_ = 0; keyAt_ = clock_; viewCount_.fetch_add(1); }
-        if (!open) { tapped(kKey0); tapped(kKeyDel); return; }
+        if (!open) return;
         if (getBool(kLenMode)) show(kLenMode, 0.0f);   // the taps of the double tap
         const int was = typed_;
         bool any = false;
@@ -2045,21 +2159,22 @@ private:
     void handlePad(const mpc::MidiEvent& ev)
     {
         if (cameBack(ev)) return;
-        if (ev.isAllNotesOff()) liveDown_[0] = liveDown_[1] = 0;   // NOTE REPEAT ends too
+        if (ev.isAllNotesOff()) liveLetGo();   // NOTE REPEAT ends too
         if (ev.isAllNotesOff()) { if (held_ != 0) { held_ = 0; showKnobs(nullptr); } return; }
         if (!ev.isNoteOn() && !ev.isNoteOff()) return;
         const int note = ev.note();
-        if (getBool(kLearn)) { if (held_ != 0) { held_ = 0; showKnobs(nullptr); } if (ev.isNoteOn()) learn(note); else liveDown_[note >> 6 & 1] &= ~(1ull << (note & 63)); return; }
+        if (getBool(kLearn)) { if (held_ != 0) { held_ = 0; showKnobs(nullptr); } if (ev.isNoteOn()) learn(note); else for (Hand& h : hand_) h.up(note); return; }
         learnAt_ = 0;
         const int s = padOf(note);
-        if (live_ && !songPage() && !getBool(kLenMode) && !getBool(kStepCopy))   // LIVE: any pad plays the chosen drum
+        if (live_ && !songPage() && !getBool(kLenMode) && !getBool(kStepCopy))   // LIVE: any pad plays the chosen drum, or each pad its own
         {
+            if (getBool(kLivePads)) { if (ev.isNoteOn()) { lastNote_ = note; lastPad_ = s; } if (s < 0) return; }   // another bank of pads
             if (liveEvents_ < kLiveEvents) live_ev_[liveEvents_++] = {ev.sampleOffset, note, ev.isNoteOn() ? (getBool(kFullVel) ? 127 : std::max(1, (int)ev.velocity())) : 0};
             flash_ = sameName(note);
             padEvents_.fetch_add(1, std::memory_order_release);
             return;
         }
-        if (ev.isNoteOff()) liveDown_[note >> 6 & 1] &= ~(1ull << (note & 63));
+        if (ev.isNoteOff()) for (Hand& h : hand_) h.up(note);
         if (ev.isNoteOn()) { lastNote_ = note; lastChannel_ = ev.channel() & 15; lastPad_ = s; }
         if (songPage() && !(s >= 0 && held_ >> s & 1)) return;   // there, the pads do nothing: the mutes are keys on the screen
         if (s < 0) return;
@@ -2130,8 +2245,8 @@ private:
         const bool on = getBool(kLive);
         if (on != live_)
         {
-            live_ = on; songRun_ = -1; liveWait_ = on && getBool(kLiveCountIn) ? 4.0 : 0.0; liveShow_ = on && liveWait_ > 0.0 ? 4 : 0; liveFrom_ = -1; livePending_ = false; liveEarlyAt_ = -1000000;
-            liveDown_[0] = liveDown_[1] = 0;
+            live_ = on; songRun_ = -1; liveWait_ = on && getBool(kLiveCountIn) ? 4.0 : 0.0; liveShow_ = on && liveWait_ > 0.0 ? 4 : 0;
+            liveLetGo();
             takeUntil_ = -1e9;
             if (held_ != 0) { held_ = 0; showKnobs(nullptr); }
             if (on) { liveFollows_ = !getBool(kFollow); if (liveFollows_) show(kFollow, 1.0f); }   // the bars and pads go along, and afterwards it is as before
@@ -2139,11 +2254,21 @@ private:
             if (on) { closeKeypad(); if (getBool(kStepCopy)) show(kStepCopy, 0.0f); if (getBool(kLenMode)) show(kLenMode, 0.0f); note_ = nNone; }
             else liveEvents_ = 0;
         }
-        if (track_ != liveTrack_) { liveTrack_ = track_; liveFrom_ = -1; takeUntil_ = -1e9; }   // another drum: another take
+        if (const bool each = getBool(kLivePads); each != liveEach_) { liveEach_ = each; liveLetGo(); takeUntil_ = -1e9; }
+        if (track_ != liveTrack_) { liveTrack_ = track_; if (!liveEach_) { hand_[0].from = -1; takeUntil_ = -1e9; } }   // another drum: another take
         if (!getBool(kFollow)) liveFollows_ = false;   // switched off by hand
         if (!live_ || run_ < 0) liveBeat_ = 0;
     }
-    bool liveHeld() const { return (liveDown_[0] | liveDown_[1]) != 0; }
+    // What is held on the pads, for each drum that they play: only the first one while all pads play the chosen drum.
+    struct Hand
+    {
+        uint64_t down[2] = {}; int vel = 100, earlyVel = 0; long long from = -1, earlyAt = -1000000; bool pending = false;
+        bool held() const { return (down[0] | down[1]) != 0; }
+        void up(int note) { down[note >> 6 & 1] &= ~(1ull << (note & 63)); }
+    };
+    int drumOf(const Hand& h) const { return liveEach_ ? (int)(&h - hand_) : track_.load(); }
+    bool liveHeld() const { for (const Hand& h : hand_) if (h.held()) return true; return false; }
+    void liveLetGo() { for (Hand& h : hand_) h = Hand(); }
     bool playedLive(int t, long long due) const { for (const Skip& x : skip_) if (x.track == t && x.due == due) return true; return false; }
     void skipOnce(int t, long long due) { skip_[skips_++ % kSkips] = {t, due}; }   // it was heard from the pad already
     void liveNotes()
@@ -2154,24 +2279,25 @@ private:
         for (int i = 0; i < n; ++i)
         {
             const LiveEvent& e = live_ev_[i];
-            uint64_t& down = liveDown_[e.note >> 6 & 1];
-            const uint64_t bit = 1ull << (e.note & 63);
-            if (e.vel == 0) { down &= ~bit; if (!liveHeld()) liveFrom_ = -1; continue; }
-            const bool more = liveHeld();
-            down |= bit; liveVel_ = e.vel;
-            if (!more) liveFrom_ = -1;
+            const int pad = liveEach_ ? padOf(e.note) : 0;
+            if (pad < 0) continue;
+            Hand& h = hand_[pad];
+            if (e.vel == 0) { h.up(e.note); if (!h.held()) h.from = -1; continue; }
+            const bool more = h.held();
+            h.down[e.note >> 6 & 1] |= 1ull << (e.note & 63); h.vel = e.vel;
+            if (!more) h.from = -1;
             if (run_ < 0 || liveWait_ > 0.0)   // LIVE or the MPC counts in, or starts right now: a hit just before the first step belongs to it
             {
-                liveSound(e.vel, nullptr);
-                liveEarlyAt_ = clock_ + e.at; earlyVel_ = e.vel;
+                liveSound(drumOf(h), e.vel, nullptr);
+                h.earlyAt = clock_ + e.at; h.earlyVel = e.vel;
                 continue;
             }
             const double now = std::max(0.0, (time_ + e.at / stepFrames_) * kTicks);
-            if (every == 0) { liveTap(now, gridTicks(getInt(kLiveGrid)), e.vel, true); continue; }
-            if (more && !livePending_) continue;   // the hits go on, now with this velocity
+            if (every == 0) { liveTap(drumOf(h), now, gridTicks(getInt(kLiveGrid)), e.vel, true); continue; }
+            if (more && !h.pending) continue;   // the hits go on, now with this velocity
             const long long last = (long long)std::floor(now / every) * every;
-            if (now - last < every * 0.3) { livePending_ = false; liveRepeat(last, every); }   // a bit late: at once
-            else livePending_ = true;                                                            // else with the grid
+            if (now - last < every * 0.3) { h.pending = false; liveRepeat(h, last, every); }   // a bit late: at once
+            else h.pending = true;                                                            // else with the grid
         }
     }
     void liveTick(long long ticks, int at)
@@ -2195,13 +2321,15 @@ private:
             if (getBool(kLiveClick) && clicks_ < kClicks) click_[clicks_++] = {at, ticks % (kSteps * kTicks) == 0};
         }
         const int every = gridTicks(getInt(kLiveRepeat));
-        if ((double)(clock_ + at - liveEarlyAt_) < 0.15 * sr_) liveTap((double)ticks, 1, earlyVel_, false);
-        else if (every > 0 && ticks % every == 0 && (liveHeld() || livePending_)) { livePending_ = false; liveRepeat(ticks, every); }
-        liveEarlyAt_ = -1000000;
+        for (Hand& h : hand_)
+        {
+            if ((double)(clock_ + at - h.earlyAt) < 0.15 * sr_) liveTap(drumOf(h), (double)ticks, 1, h.earlyVel, false);
+            else if (every > 0 && ticks % every == 0 && (h.held() || h.pending)) { h.pending = false; liveRepeat(h, ticks, every); }
+            h.earlyAt = -1000000;
+        }
     }
-    void liveSound(int vel, const Step* st, double late = 0.0)   // with the locks that the step has from before; late: in frames, for NOTE REPEAT with swing and groove
+    void liveSound(int t, int vel, const Step* st, double late = 0.0)   // with the locks that the step has from before; late: in frames, for NOTE REPEAT with swing and groove
     {
-        const int t = track_;
         Hit h;
         hitOf(t, st, h, time_ + late / stepFrames_);
         const double len = lengthInSteps((int)std::lround(h.v[lLength])) * stepFrames_ * ticksOf(speed_[t]) / kTicks;
@@ -2218,6 +2346,7 @@ private:
             return;
         }
         if (t == 0) beats_.fetch_add(1, std::memory_order_relaxed);
+        litHits_[t].fetch_add(1, std::memory_order_relaxed);
         hitAt_[t] = time_ + frame_ / stepFrames_; ++hitNo_[t];
         choke(t);
         startVoice(t, h, (float)vel, len);
@@ -2233,10 +2362,10 @@ private:
     float ownOf(const Step& st, int t, int k) const { return param(lockParam(k)).toPlain(st.locks >> k & 1 ? unpack(st.v[k]) : base_[t][k].load()); }
     void lockTo(Step& st, int k, float plain) { st.v[k] = pack(param(lockParam(k)).toNormalised(plain)); st.locks = st.locks | 1u << k; }
     void freeLock(Step& st, int k) { st.locks = st.locks & ~(1u << k); }
-    void showStep(int at)
+    void showStep(int t, int at)
     {
         const int s = at % kSteps;
-        if (at / kSteps != bar_) return;
+        if (t != track_ || at / kSteps != bar_) return;
         const bool on = step(track_, 0, at).on != 0;
         wasOn_[s] = on;
         if (getBool(kStep1 + s) != on) show(kStep1 + s, on ? 1.0f : 0.0f);
@@ -2256,9 +2385,9 @@ private:
         st.on = 1;
     }
     // Sets the step for a hit. now: where it was, in ticks; grid: 0 = leave it there.
-    void liveTap(double now, int grid, int vel, bool sound, bool repeat = false, double late = 0.0)   // late: how much later NOTE REPEAT sounds it, in frames
+    void liveTap(int t, double now, int grid, int vel, bool sound, bool repeat = false, double late = 0.0)   // late: how much later NOTE REPEAT sounds it, in frames
     {
-        const int t = track_, size = ticksOf(speed_[t]);
+        const int size = ticksOf(speed_[t]);
         const double to = grid > 0 ? std::floor(now / grid + 0.5) * grid : now;
         long long i = (long long)std::floor(to / size);
         double micro = to / size - (double)i;
@@ -2272,7 +2401,7 @@ private:
         }
         const int at = place(i * size, t).at;
         Step& st = step(t, 0, at);
-        if (sound) liveSound(vel, st.on ? &st : nullptr, late > 0.0 ? late : repeat && !free ? liveLate(t, i * size, vel, size) : 0.0);
+        if (sound) liveSound(t, vel, st.on ? &st : nullptr, late > 0.0 ? late : repeat && !free ? liveLate(t, i * size, vel, size) : 0.0);
         auto move = [&](double m) { if (free || m != 0.0) lockTo(st, lMicro, (float)(m * 100.0)); else freeLock(st, lMicro); };
         if (!st.on) { st.locks = 0; st.vel = (uint8_t)vel; move(micro); st.on = 1; }
         else if (ownOf(st, t, lRatchet) < 1.5f)
@@ -2282,26 +2411,26 @@ private:
             else { share(st, t, 2, 5); if (first != 0.0) lockTo(st, lMicro, (float)(first * 100.0)); }
         }
         skipOnce(t, i * size);
-        showStep(at); takeGoesOn();
+        showStep(t, at); takeGoesOn();
     }
     // NOTE REPEAT: a hit on its grid. Where it is finer than the steps of the drum, a group of hits becomes Ratchets as soon as that is exact.
-    void liveRepeat(long long now, int every)
+    void liveRepeat(Hand& h, long long now, int every)
     {
-        const int t = track_, size = ticksOf(speed_[t]), vel = liveVel_;
-        if (liveFrom_ < 0) liveFrom_ = now;
+        const int t = drumOf(h), size = ticksOf(speed_[t]), vel = h.vel;
+        if (h.from < 0) h.from = now;
         int steps = 1;
         if (every < size) while (steps < 4 && size * steps % every != 0) ++steps;
         const int whole = size * steps, count = whole / every;
         const long long from = now - now % whole;
         const int at = place(from, t).at, nth = (int)((now - from) / every);
         const double late = liveLate(t, from, vel, size);
-        if (every >= size || whole % every != 0 || count > 16 || at + steps > lengthOf(t) || place(from + whole - 1, t).at != at + steps - 1) { liveTap((double)now, every, vel, true, true); return; }
+        if (every >= size || whole % every != 0 || count > 16 || at + steps > lengthOf(t) || place(from + whole - 1, t).at != at + steps - 1) { liveTap(t, (double)now, every, vel, true, true); return; }
         Step& st = step(t, 0, at);
         const bool there = st.on && std::lround(ownOf(st, t, lRatchet)) == count && (steps == 1 || std::lround(ownOf(st, t, lLength)) == steps + 4) && std::fabs(ownOf(st, t, lMicro)) < 0.5f;
-        if (there || nth == 0 || (steps == 1 && liveFrom_ <= from))
+        if (there || nth == 0 || (steps == 1 && h.from <= from))
         {
             const double next = liveLate(t, from + whole, vel, size);
-            if ((double)(nth * every) + (late - next) / stepFrames_ * kTicks < whole - 0.05) liveSound(vel, st.on ? &st : nullptr, late);   // the next step ends the Ratchets of a swung one
+            if ((double)(nth * every) + (late - next) / stepFrames_ * kTicks < whole - 0.05) liveSound(t, vel, st.on ? &st : nullptr, late);   // the next step ends the Ratchets of a swung one
             if (nth == 0) { if (there) st.vel = (uint8_t)vel; else { if (st.locks >> lRatchet & 1) freeLock(st, lLength); renew(st, vel); } }
             else if (!there)   // as much of the step as there are hits, if a Length fits; otherwise the whole step
             {
@@ -2311,12 +2440,12 @@ private:
             }
             skipOnce(t, from);
             for (int k = 1; k < steps; ++k) if (there) skipOnce(t, from + k * size);
-            showStep(at); takeGoesOn();
+            showStep(t, at); takeGoesOn();
             return;
         }
-        if (nth < count - 1 || liveFrom_ > from) { liveTap((double)now + late / stepFrames_ * kTicks, late > 0.0 ? 0 : every, vel, true, true, late); return; }
-        liveSound(vel, nullptr, late);   // the last one of the group: now it is complete
-        for (int k = 1; k < steps; ++k) { Step& x = step(t, 0, at + k); x.on = 0; x.locks = 0; showStep(at + k); }
+        if (nth < count - 1 || h.from > from) { liveTap(t, (double)now + late / stepFrames_ * kTicks, late > 0.0 ? 0 : every, vel, true, true, late); return; }
+        liveSound(t, vel, nullptr, late);   // the last one of the group: now it is complete
+        for (int k = 1; k < steps; ++k) { Step& x = step(t, 0, at + k); x.on = 0; x.locks = 0; showStep(t, at + k); }
         share(st, t, count, steps + 4);
         takeGoesOn();
     }
@@ -2491,7 +2620,7 @@ private:
     // So run_ counts steps from where Play was pressed and never goes back. Returns false if this step has been played.
     bool nextStep(long long k, long long now)
     {
-        if (run_ < 0) { run_ = first_ = k; jumped_ = false; ++plays_; }
+        if (run_ < 0) { run_ = first_ = k; jumped_ = false; ++plays_; loopStarts(); }
         else if (jumped_)
         {
             jumped_ = false;
@@ -2519,7 +2648,7 @@ private:
             const long long due = ticks + over;
             const Place w = place(due, t);
             const Step& st = step(t, 0, w.at);
-            if (st.on && heard(t) && !playedByHand(t, w.at) && !playedLive(t, due)) hit(t, &st, w.pass - place(first_ * kTicks, t).pass, due, (double)due / kTicks, ahead, size, w.off ? swingNow(t, swing_[t]) : (int)kNoSwing);
+            if (st.on && heard(t) && !playedByHand(t, w.at) && !playedLive(t, due)) hit(t, &st, w.loop ? loopPass(due, t, w.at) : w.pass - place(first_ * kTicks, lengthOf(t), getInt(kRestart), size).pass, due, (double)due / kTicks, ahead, size, w.off ? swingNow(t, swing_[t]) : (int)kNoSwing);
         }
     }
     // Plays a step, if its condition and its probability say so. due: its place in ticks; where: its place in the bar or the song part, in sixteenths; size: how many ticks a step of this drum has.
@@ -2968,6 +3097,12 @@ private:
         const long long n = (long long)(ticks / size);
         return (double)place(n * size, std::max(1, len), restart, size).at + (ticks - (double)(n * size)) / size;
     }
+    double autoHere(double ticks, int speed, int len, int size) const   // the same on TRACKS, where bars can loop
+    {
+        const long long n = (long long)(ticks / size);
+        const Loop* l = loopNow(speed, n / kSteps);
+        return l ? (double)loopAt(*l, l->barAt(n / kSteps), (int)(n % kSteps), std::max(1, len), size) + (ticks - (double)(n * size)) / size : autoPlace(ticks, len, getInt(kRestart), size);
+    }
     // ---- audio thread: what the curves say now
     void autoSet(int target, uint32_t tracks, float n)
     {
@@ -3045,7 +3180,7 @@ private:
             const int target = l.target.load(std::memory_order_relaxed);
             if (target < 0 || automation::many(target) != (own == 0) || (!l.on && i != chosen)) continue;
             const int t = automation::drumOf(target), len = song ? songSteps() : t < 0 ? whole : lengthOf(t), size = autoSize(scope, target);
-            const double at = song ? songAt : autoPlace(ticks, len, getInt(kRestart), size);
+            const double at = song ? songAt : autoHere(ticks, t < 0 ? (int)kNormal : speed_[t].load(), len, size);
             if (i == chosen) { autoAt_ = (float)(at / len); if (autoRec_ != 0 && autoClock_ <= 0.0) recordAuto(i, ticks, at, len, size); }
             if (l.on && at < len) autoSet(target, l.tracks, automation::read([&](int k) { return l.at(k); }, len * automation::kDots, at * automation::kDots));
             if (i == chosen && autoRec_ == 2 && (autoWrites() || autoFresh_)) autoSet(target, l.tracks, autoVal_);   // what is heard is what is written
@@ -3510,7 +3645,7 @@ private:
             for (int t = 0; t < kTracks; ++t) if (tracks >> t & 1)
             {
                 const int size = one >= 0 ? (int)kTicks : ticksOf(speed_[t]);   // its own curve goes at its own speed
-                for (int n = 0; n * size < steps * kTicks; ++n) { const Step& x = step(t, 0, one >= 0 ? n : place((long long)n * size, t).at); if (x.on && x.locks >> k & 1) mark((double)n * size / kTicks); }
+                for (int n = 0; n * size < steps * kTicks; ++n) { const Step& x = step(t, 0, one >= 0 ? n : place((long long)n * size, lengthOf(t), getInt(kRestart), size).at); if (x.on && x.locks >> k & 1) mark((double)n * size / kTicks); }
             }
             return;
         }
@@ -4236,7 +4371,7 @@ private:
             baseVel_[t] = st.vel[t];
             for (int k = 0; k < kLocks; ++k) base_[t][k] = st.base[t][k];
         }
-        if (!past) liveFollows_ = false;
+        if (!past) { liveFollows_ = false; endLoop(); }
         for (float& x : punchWas_) x = -1.0f;   // loaded, not turned
         if (st.kind == sProject && getBool(kLive)) show(kLive, 0.0f);   // a project never opens playing
         if (st.old && !st.oldHeld) { base_[0][lTune] = getNormalised(kTune); base_[0][lDecay] = getNormalised(kDecay); baseVel_[0] = getInt(kVel); }
@@ -4277,6 +4412,7 @@ private:
         modEncoder_.last = modEncoder_.before = getNormalised(kModWheel); modTop_ = 0;
         lfoSel_ = past ? lfoWas : 0; chooseMod(past ? modWas : 0);
         layoutChanged();
+        forgetTold();
         for (int i = 0; i < kSlots; ++i) slotSeen_[i] = slotHost_[i] = getNormalised(slotAt(i));   // what the MPC loaded is no turn of a knob
         patEncoder_.last = patEncoder_.before = getNormalised(kPatWheel); partEncoder_.last = partEncoder_.before = getNormalised(kPartWheel);
         patTop_ = partTop_ = 0; dropped_ = created_ = toEdit_ = 0;
@@ -5130,6 +5266,11 @@ private:
         for (int k = 0; k < SendBus::kSends; ++k) s += std::to_string(k + 1) + (sendSeen_[k] ? ": OK" : ": --") + (k < 2 ? "   " : "");
         return s;
     }
+    std::string sendRow(int k)   // on SETUP
+    {
+        if (k == SendBus::kSends) return !bus_.ok() ? "NOT POSSIBLE HERE" : stegs_ > 1 ? std::to_string(stegs_) + " STEGS" : " ";
+        return bus_.ok() && sendSeen_[k] ? "STEG SEND IS THERE" : "--";
+    }
     std::string midiText()
     {
         if (getInt(kMidiOut) == 0) return getBool(kMidiOnly) ? "CHOOSE 16 CH OR CH 10 FIRST" : "OFF";
@@ -5169,6 +5310,7 @@ private:
             {
                 case nUndone: std::snprintf(b, sizeof b, "UNDONE"); break;
                 case nRedone: std::snprintf(b, sizeof b, "REDONE"); break;
+                case nLooped: std::snprintf(b, sizeof b, "%s", loopText().c_str()); break;
                 case nNoUndo: std::snprintf(b, sizeof b, "NOTHING TO UNDO"); break;
                 case nTrackCleared: std::snprintf(b, sizeof b, "TRACK %d CLEARED", track_ + 1); break;
                 case nNoRedo: std::snprintf(b, sizeof b, "NOTHING TO REDO"); break;
@@ -5255,6 +5397,10 @@ private:
     {
         std::string all = "steg-q-links 1\n";
         for (const auto& s : slot_) all += std::string(s == 0 ? "-" : targetId(s)) + "\n";
+        return writeOwnFile(name, all);
+    }
+    static bool writeOwnFile(const char* name, const std::string& all)
+    {
         std::vector<std::string> to = layoutFiles(name);
         if (to.size() > 2) to.resize(2);   // never loose among the plugins
         for (const std::string& f : to)
@@ -5271,6 +5417,28 @@ private:
             std::remove(fresh.c_str());
         }
         return false;
+    }
+    // ---- the accent colour, chosen on SETUP. It belongs to the user, not to a project: all Stegs show the same one, and a small file keeps it.
+    static constexpr const char* kAccentFile = "Steg Colour.txt";
+    static const char* accentName(int i) { static const char* n[kAccents] = {"PINK", "ORANGE", "BLUE", "GREY"}; return n[i]; }
+    static std::atomic<int>& accent() { static std::atomic<int> a{-1}; return a; }   // -1: not read yet
+    void accentJobs()
+    {
+        std::atomic<int>& a = accent();
+        if (a < 0)
+        {
+            int found = 0;
+            for (const std::string& f : layoutFiles(kAccentFile))
+            {
+                std::string all;
+                if (!mpc::readTextFile(f, all) || all.compare(0, 14, "steg-colour 1\n") != 0) continue;
+                for (int i = 0; i < kAccents; ++i) if (all.compare(14, std::strlen(accentName(i)), accentName(i)) == 0) found = i;
+                break;
+            }
+            a = found;
+        }
+        for (int i = 0; i < kAccents; ++i) if (tapped(kAccentTap1 + i) && a != i) { a = i; writeOwnFile(kAccentFile, std::string("steg-colour 1\n") + accentName(i) + "\n"); }
+        showIfNew(kAccent, (float)a.load());   // also after a project was loaded that was saved with another one
     }
     // LFO page: the texts of the rows, and what the keys show. Called ten times a second.
     std::string drumName(int track, size_t max) { return track == 0 ? "ALL TRACKS" : track > kTracks ? "LFO " + std::to_string(track - kTracks) : std::to_string(track) + "  " + trackName(track - 1, max); }
@@ -6024,6 +6192,15 @@ private:
         if (dense) return since < 200.0 ? 3 : since < 290.0 ? 2 : since < 400.0 ? 1 : 0;
         return since < 80.0 ? 4 : since < 160.0 ? 3 : since < 260.0 ? 2 : since < 400.0 ? 1 : 0;
     }
+    void seeHits(double t)
+    {
+        for (int k = 0; k < kTracks; ++k)
+        {
+            const uint32_t c = litHits_[k].load(std::memory_order_relaxed);
+            if (c != litSeen_[k]) { litDense_[k] = t - litAt_[k] < 200.0 || c - litSeen_[k] > 1; litSeen_[k] = c; litAt_[k] = t; }
+        }
+    }
+    bool padsAreDrums() const { return getBool(kLive) && getBool(kLivePads) && !getBool(kLenMode) && !getBool(kStepCopy); }   // LIVE with a drum on each pad
     void showHits(double t)
     {
         const int sel = partSel_, n = partCount_;
@@ -6031,8 +6208,6 @@ private:
         const Part chosen = sel >= 0 && sel < n ? unpackPart(part_[sel]) : Part{0, 1, 0};
         for (int k = 0; k < kTracks; ++k)
         {
-            const uint32_t c = litHits_[k].load(std::memory_order_relaxed);
-            if (c != litSeen_[k]) { litDense_[k] = t - litAt_[k] < 200.0 || c - litSeen_[k] > 1; litSeen_[k] = c; litAt_[k] = t; }
             const int look = sel < 0 ? 0 : muteLook(chosen, k);
             showIfNew(kMuteState1 + k, (float)(plays && (look == 1 || look == 3) ? (look == 1 ? 5 : 10) + glow(t - litAt_[k], litDense_[k]) : look));
         }
@@ -6075,6 +6250,7 @@ private:
             if (previewing_ && t - browseSeenAt_ > 1500.0) { previewing_ = false; addJob({Job::Quiet, 0, {}}); }   // another page is open
             patternJobs(t);
             layoutJobs(t);
+            accentJobs();
             layerJobs(t);
             nameJobs(t);
             beatJobs(t);
@@ -6129,7 +6305,7 @@ private:
                 lastSend = t;
                 for (int k = 0; k < SendBus::kSends; ++k) { const uint32_t c = bus_.readerCount(k); sendSeen_[k] = c != sendCount[k]; sendCount[k] = c; }
                 stegs_ = bus_.writers();
-                bump(kSendInfo); bump(kMidiInfo);
+                bump(kSendInfo); bump(kMidiInfo); for (int k = 0; k <= SendBus::kSends; ++k) bump(kSendText1 + k);
             }
 
             // The MPC redraws for each report, so a big change goes out in portions, the two cursors first.
@@ -6141,6 +6317,7 @@ private:
             if ((getBool(kLive) || autoRec_ != 0) && beat_.load()) hearBeat(nullptr, 0);   // LIVE and a recording on AUTO take over from a beat that is tried out
             showIfNew(kLiveCount, (float)liveShow_.load());
             { const int b = liveBeat_; showIfNew(kLiveLight, !getBool(kLive) ? 0.0f : b % 2 == 0 ? 2.0f : 1.0f); }   // LIVE blinks like SONG
+            if (songPage() || padsAreDrums()) seeHits(t);
             if (songPage()) showHits(t);
             showIfNew(kSongLight, playPart_ < 0 ? 0.0f : songBeat_ == 0 ? 2.0f : 1.0f);   // SONG blinks at half the tempo: a beat bright, a beat dim
             showIfNew(kBeat, there && t - beatAt < 1000.0 && picture < kBeatFrames ? (float)picture : 0.0f);
@@ -6156,7 +6333,7 @@ private:
             }
             // Then what says which bar is there, so that it follows the knob at once. The lights for the steps of all drums come after that.
             auto first = [&](int from, int count) { for (int p = from; p < from + count && sent < 20; ++p) if (dirty_[p].exchange(false, std::memory_order_acq_rel)) { notifyHostParameterChanged(p); ++sent; } };
-            first(kBar, 1); first(kBarState1, kShownBars); first(kBarText1, kShownBars); first(kBarInfo, 1); first(kInfo, 1); first(kSlotText1, kSlots); first(kStep1, kSteps);
+            first(kBar, 1); first(kBarState1, kShownBars); first(kBarOver1, kShownBars); first(kBarText1, kShownBars); first(kBarInfo, 1); first(kInfo, 1); first(kSlotText1, kSlots); first(kStep1, kSteps);
             sent = std::min(sent, 5);   // the rest of the page goes on too
             for (int i = 0; i < kNumParams && sent < 10 && !quit_; ++i)
             {
@@ -6188,6 +6365,7 @@ private:
             for (int s = 0; s < kSteps && !used; ++s) used = step(t, b, s).on != 0;
             const int state = b == bar_ ? 4 : b >= bars ? 0 : b + 1 == play ? 3 : used ? 2 : 1;
             if (getInt(kBarState1 + i) != state) show(kBarState1 + i, (float)state);
+            showIfNew(kBarOver1 + i, (float)((looped(b) ? b < 99 ? 2 : 4 : 0) + (b == bar_ && b + 1 == play)));
             for (int k = 0; k < kTracks; ++k)   // the steps of all drums in this bar, up to the end of each drum
                 for (int half = 0; half < 2; ++half)
                 {
@@ -6196,6 +6374,7 @@ private:
                     showIfNew(kBarDots1 + (i * kTracks + k) * 2 + half, (float)dots);
                 }
         }
+        showIfNew(kLoopOn, anyBarLoop() ? 1.0f : 0.0f);
         showIfNew(kMix, (float)mix_[t]);
         const int shown = shownGroup_;
         bool members[kGroups + 1] = {};
@@ -6230,13 +6409,18 @@ private:
             const bool own = st.locks & (1u << lLength);
             const int choice = (int)std::lround(param(kLength).toPlain(own ? unpack(st.v[lLength]) : base_[t][lLength].load()));
             if (lengthInSteps(choice) <= d) return 0;
-            return st.locks ? PadLights::rgb(8, 0, 6) : PadLights::rgb(8, 4, 0);
+            return st.locks ? PadLights::rgb(4, 0, 9) : PadLights::rgb(8, 4, 0);
         }
         return 0;
     }
     uint32_t colourOf(int s, uint32_t held)
     {
         if (songPage()) return 0;   // nothing of TRACKS is seen on SONG
+        if (padsAreDrums())
+        {
+            if (nowMs() - litAt_[s] < 110.0) return PadLights::rgb(110, 110, 110);     // it plays: white
+            return s == track_ ? PadLights::rgb(0, 90, 30) : seen_[s].load() || (usedMask_ >> s & 1) ? PadLights::rgb(44, 22, 0) : PadLights::rgb(5, 3, 0);   // the chosen one: green
+        }
         const bool here = getInt(kPlayhead) == s + 1;
         const Step& st = cur(s);
         const int at = bar_ * kSteps + s, len = lengthOf(track_);
@@ -6248,13 +6432,13 @@ private:
         if (!st.on) return covered(s);
         if (here) return PadLights::rgb(110, 110, 110);                                // playing now: white
         const int b = 25 + st.vel * 85 / 127;                                          // brighter = harder hit
-        return st.locks ? PadLights::rgb(b, 0, b * 3 / 4) : PadLights::rgb(b, b / 2, 0);   // purple = has a lock, amber = plain
+        return st.locks ? PadLights::rgb(b * 9 / 20, 0, b) : PadLights::rgb(b, b / 2, 0);   // violet = has a lock, amber = plain
     }
 
     // ------------------------------------------------------------------------------------------------ data
     static constexpr int kChunk = 64;
     static constexpr uint32_t kBin = 64;
-    enum { nNone, nCopied, nPasted, nCleared, nNothing, nDoubled, nFull, nLength, nLocked, nAllCleared, nStepCopied, nStepPasted, nNoStep, nUnlocked, nStepCleared, nBarUnlocked, nNoSource, nMade, nNoSteps, nAllUsed, nOpened, nBeat, nFresh, nUndone, nRedone, nNoUndo, nNoRedo, nTrackCleared };
+    enum { nNone, nCopied, nPasted, nCleared, nNothing, nDoubled, nFull, nLength, nLocked, nAllCleared, nStepCopied, nStepPasted, nNoStep, nUnlocked, nStepCleared, nBarUnlocked, nNoSource, nMade, nNoSteps, nAllUsed, nOpened, nBeat, nFresh, nUndone, nRedone, nNoUndo, nNoRedo, nTrackCleared, nLooped };
 
     double sr_ = 44100.0;
     long long clock_ = 0, pressedAt_[kSteps] = {};
@@ -6285,6 +6469,9 @@ private:
     std::atomic<int> slot_[kSlots] = {}, place_{0}, layNote_{0};
     float slotSeen_[kSlots] = {}, slotHost_[kSlots] = {}, slotWrote_[kSlots] = {}, slotMoved_[kSlots] = {};
     long long slotAt_[kSlots] = {};
+    static constexpr int kTold = 4;
+    long long slotRest_[kSlots] = {};
+    float slotTold_[kSlots][kTold] = {};   // where the plugin put the Bar's knob and the MPC has not yet counted from, -1 = none
     std::atomic<bool> slotMiddle_[kSlots] = {};   // to the MPC: this knob goes back to the middle
     int wasLayer_ = 0, newLayout_[kSlots] = {};
     std::atomic<bool> layoutIn_{false};
@@ -6320,17 +6507,16 @@ private:
     std::atomic<bool> copyReady_{false};                // STEP COPY: the step to copy was chosen
     bool wasStepCopy_ = false;
     // LIVE
-    static constexpr int kLiveEvents = 64, kSkips = 16, kClicks = 8;
+    static constexpr int kLiveEvents = 64, kSkips = 64, kClicks = 8;
     struct LiveEvent { int at, note, vel; } live_ev_[kLiveEvents] = {};   // vel 0: let go
     struct Skip { int track = -1; long long due = 0; } skip_[kSkips];
     struct Click { int at; bool first; } click_[kClicks] = {};
-    int liveEvents_ = 0, skips_ = 0, clicks_ = 0, liveVel_ = 100, earlyVel_ = 0, liveTrack_ = 0;
+    int liveEvents_ = 0, skips_ = 0, clicks_ = 0, liveTrack_ = 0;
     long long stopAt_ = -1;
     double liveWait_ = 0.0;                             // COUNT-IN: beats to go, more than 0 until LIVE begins
     std::atomic<int> liveShow_{0};                      // the beat that the key LIVE shows while it counts
-    bool live_ = false, liveFollows_ = false, wasMpc_ = false, livePending_ = false;
-    uint64_t liveDown_[2] = {};
-    long long liveFrom_ = -1, liveEarlyAt_ = -1000000;
+    bool live_ = false, liveFollows_ = false, wasMpc_ = false, liveEach_ = false;
+    Hand hand_[kTracks];
     double clickPhase_ = 0.0, clickStep_ = 0.0;
     float clickEnv_ = 0.0f;
     std::atomic<int> liveBeat_{0};
@@ -6348,6 +6534,9 @@ private:
 #else
     static constexpr double pushMs_ = 220;
 #endif
+    Loop loop_[kSpeeds][2];                             // for each speed: the loop of bars, and the one before it
+    std::atomic<uint64_t> loopMask_[2] = {};            // the chosen bars
+    int barTap_ = -1; long long barTapAt_ = -1000000;
     std::atomic<bool> pushed_[kNumParams] = {};         // see tapped()
     std::atomic<double> pushedAt_[kNumParams] = {};
     bool mixPressed_ = false, grPressed_ = false;       // see readMix(); the second one is the worker's

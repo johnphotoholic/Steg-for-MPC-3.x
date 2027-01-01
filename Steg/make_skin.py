@@ -9,10 +9,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "build", "yourmind music - VST - Steg", "Plugin Skins")
 OUT = os.path.join(HERE, "skins")
 GREY = "ff7fd0a8"   # the printed captions: soft green
+ACCENT_TEXT = ("ffff6ab2", "ffff9632", "ff68a4ff", "ffbec2cc")   # words in the accent colour, as PALETTE in make_ui.py
+GLASS = "ffc4ffe4"  # the names in the lists that are displays
 
 # Parameter numbers, read from the enum in the source so they can't drift apart.
 code = open(os.path.join(HERE, "src", "Steg.cpp"), encoding="utf-8").read()
-P, consts, n = {}, {"kSteps": 16, "kTracks": 16, "kGroup": 16, "kGroups": 8, "kPatterns": 32, "kParts": 64, "kSongRows": 6, "kSlots": 32, "kPlaces": 16, "kTargets": 31, "kFirstTargets": 28, "kLfos": 8, "kMods": 32, "kModRows": 5, "kBtRows": 10, "kGrRows": 5, "kBeatFrames": 20, "kColumns": 96, "kNameKeys": 45, "kAuRows": 5, "kAuCols": 144, "kAuBits": 18, "kAuBlocks": 9, "kAuTicks": 8, "kAuCats": 6, "kAuPicks": 28, "Browser::kRows": 8}, 0
+P, consts, n = {}, {"kSteps": 16, "kTracks": 16, "kGroup": 16, "kGroups": 8, "kShownBars": 8, "SendBus::kSends": 3, "kAccents": 4, "kPatterns": 32, "kParts": 64, "kSongRows": 6, "kSlots": 32, "kPlaces": 16, "kTargets": 31, "kFirstTargets": 28, "kLfos": 8, "kMods": 32, "kModRows": 5, "kBtRows": 10, "kGrRows": 5, "kBeatFrames": 20, "kColumns": 96, "kNameKeys": 45, "kAuRows": 5, "kAuCols": 144, "kAuBits": 18, "kAuBlocks": 9, "kAuTicks": 8, "kAuCats": 6, "kAuPicks": 28, "Browser::kRows": 8}, 0
 for item in re.search(r"kVolume = 0,.*?kNumParams", code, re.S).group(0).split(","):
     m = re.match(r"\s*(\w+)(?:\s*=\s*(.+?))?\s*$", item, re.S)
     if m.group(2):
@@ -136,12 +138,12 @@ t += [label(P["kInfo"], 482, 4, 770, 40, 28), label(P["kHereText"], 752, 4, 500,
 for i in range(16):
     t += [label(P["kName1"] + i, 72, 8 + 38 * i, 306, 35, 24), label(P["kLenOf1"] + i, 314, 8 + 38 * i, 120, 35, 24, "ffffffff", "right")]
 t += [label(0, 468, 214, 500, 34, 24, GREY, text="QUANTIZE  (Q-Link 2)"), label(0, 468, 306, 500, 34, 24, GREY, text="NOTE REPEAT  (Q-Link 1)")]
-for i, line in enumerate(("Choose a track on the left, then tap LIVE. Steg counts in and runs, even without PLAY.", "Tap on any pad: each hit sets a step where Steg is now. Q-Link 3: metronome volume.",
-                          "QUANTIZE pulls the hits to the grid. OFF keeps your own timing.", "NOTE REPEAT: hold a pad, and the hits go on at this rate.")):
+for i, line in enumerate(("Choose a track on the left, then tap LIVE. Steg counts in and runs, even without PLAY.", "PADS, ONE TRACK: any pad plays the chosen track. 16 TRACKS: pad 1 plays track 1 and so on.",
+                          "Each hit sets a step where Steg is now. QUANTIZE pulls it to the grid, OFF keeps your timing.", "NOTE REPEAT: hold a pad, and the hits go on at this rate. Q-Link 3: metronome volume.")):
     t.append(label(0, 484, 408 + 26 * i, 768, 28, 23, "ffd0d0d4", text=line))
 t.append(focus_list("liveList", P["kTrackWheel"], 10, 4, 438, 613, [("Tap%d" % (i + 1), 1, 1, 3 + 38 * i, 38) for i in range(16)], [("Enter Pressed", "Toggle Switch", "Press")],
                     [("Tap%d" % (i + 1), P["kTrackTap1"] + i) for i in range(16)] + [("Press", P["kMixPress"])]))
-t += [touch(P["kLive"], 466, 52, 192, 90), touch(P["kLiveCountIn"], 668, 52, 192, 90), touch(P["kLiveClick"], 870, 52, 192, 90), touch(P["kUndo"], 466, 528, 128, 84), touch(P["kRedo"], 597, 528, 128, 84),
+t += [*(touch(P[k], 466 + 161 * i, 52, 154, 90) for i, k in enumerate(("kLive", "kLivePads", "kLiveCountIn", "kLiveClick"))), touch(P["kUndo"], 466, 528, 128, 84), touch(P["kRedo"], 597, 528, 128, 84),
       touch(P["kLiveClear"], 735, 528, 259, 84), touch(P["kFullVel"], 1004, 528, 259, 84)] + [touch(P["kStep1"] + i, 466 + 50 * i, 150, 48, 60) for i in range(16)]
 
 # Q-LINKS: a knob for each slot. The MPC never asks for a parameter's name twice, so the name shown is the value of another parameter.
@@ -291,12 +293,12 @@ t += [touch(P[k], x, y, w, h) for k, x, y, w, h in (
 t += [touch(P["kMuteTap1"] + i, 416 + int(106.6 * (i % 8)), 484 + 72 * (i // 8), 102, 68) for i in range(16)]
 
 t = tabs["BEATS"]
-t += [label(0, 23, 4, 150, 40, 27, text="STYLES"), label(0, 357, 4, 300, 40, 27, text="BEATS"), label(P["kBtText"], 898, 6, 354, 40, 25), label(P["kBtMissing"], 898, 53, 354, 36, 21, "ffffb030"),
+t += [label(0, 23, 4, 150, 40, 27, text="STYLES"), label(0, 357, 4, 300, 40, 27, text="BEATS"), label(P["kBtText"], 898, 6, 354, 40, 25), label(P["kBtMissing"], 898, 53, 354, 36, 21, "ffff6ab2"),
       label(0, 884, 346, 380, 34, 23, GREY, text="YOUR OWN BEATS")]
 t += [label(0, 884, 528 + 31 * i, 380, 32, 22, "ffd0d0d4", text=x) for i, x in enumerate(("Tap or main encoder: listen.", "LOAD puts it on TRACKS. Your sounds,", "knobs and tempo stay as they are."))]
 for i in range(10):
     y = 53 + 57 * i
-    t += [label(P["kBtStyleText1"] + i, 40, y, 280, 52, 27), label(P["kBtText1"] + i, 374, y, 290, 52, 28), label(P["kBtInfo1"] + i, 600, y, 246, 52, 24, "ffd0d0d4", "right")]
+    t += [label(P["kBtStyleText1"] + i, 40, y, 280, 52, 27), label(P["kBtText1"] + i, 374, y, 290, 52, 28, GLASS), label(P["kBtInfo1"] + i, 600, y, 246, 52, 24, "ff8ce4bc", "right")]
 t += [focus_list("beatStyles", P["kBtStyleWheel"], 15, 48, 322, 574, [("Row%d" % (i + 1), 1, 1, 3 + 57 * i, 57) for i in range(10)], (), [("Row%d" % (i + 1), P["kBtStyleRow1"] + i) for i in range(10)]),
       focus_list("beatList", P["kBtWheel"], 349, 48, 522, 574, [("Row%d" % (i + 1), 1, 1, 3 + 57 * i, 57) for i in range(10)], [("Enter Pressed", "Toggle Switch", "Load")],
                  [("Row%d" % (i + 1), P["kBtRow1"] + i) for i in range(10)] + [("Load", P["kBtLoad"])])]
@@ -341,7 +343,7 @@ t += [label(P["kGrName1"] + i, 72, 8 + 38 * i, 236, 35, 24) for i in range(16)]
 t += [label(0, 480, 5, 88, 40, 23, text="STYLES"), label(P["kGrText"], 980, 153, 274, 36, 20), label(0, 968, 190, 296, 26, 19, GREY, text="THE Q-LINKS TURN"),
       label(0, 470, 270, 780, 32, 22, GREY, text="VELOCITY   up is louder, down is softer"), label(0, 470, 450, 780, 32, 22, GREY, text="TIMING   left is early, right is late")]
 for i in range(5):
-    t += [label(P["kGrText1"] + i, 697, 54 + 42 * i, 248, 36, 23), label(P["kGrInfo1"] + i, 485, 54 + 42 * i, 176, 36, 21)]
+    t += [label(P["kGrText1"] + i, 697, 54 + 42 * i, 248, 36, 23, GLASS), label(P["kGrInfo1"] + i, 485, 54 + 42 * i, 176, 36, 21)]
 t += [json.loads(json.dumps(drums)), json.loads(json.dumps(styles)), json.loads(json.dumps(groove_styles))]
 t.append(dial("kGrAmount", "knobUni", 172, 967, 1, 98))
 t += [pull("drumDepth", P["kGrDepth1"] + i, 316, 11 + 38 * i, 124, 31) for i in range(16)]
@@ -435,28 +437,28 @@ for page, words in (("NAME", "kNameText"), ("RENAME", "kPatNameText")):
 
 t = tabs["SETUP"]
 made_here = list(t)
-fields = ((15, 8, "PLAYING", "kInfo", ("Restart", "Back to step 1 after this many bars."),
-           ("Sends", "In a Return of the mixer, add the effect"), ("", "Steg Send, one for each send you use.")),
-          (647, 8, "PADS", "kLightInfo", ("Learn Pads", "Wrong steps? Tap it, hit pads 1 to 16."), ("Pad Lights", "They work while Steg is on the screen.")),
-          (15, 318, "COUNT-IN, PAD SOUND", None, ("Count-In", "Set it like your MPC: when you record,"),
-           ("", "Steg waits until the count-in is over."), ("Pad Sound", "Hear the track when you set a step.")),
-          (647, 318, "MIDI OUT", "kMidiInfo", ("First", "On the other track, set the MIDI input to"),
-           ("", "Steg MIDI Out and choose the track's channel."), ("Pads", "CH 10 plays the wrong pads? CLASSIC PADS.")))
-for x, y, title, live, *lines in fields:
-    t.append(label(0, x + 20, y + 8, 130 if live else 400, 36, 27, GREY, text=title))
+fields = ((15, 8, "PLAYING", "kInfo", ("Restart: all tracks go back to step 1", "after this many bars.")),
+          (435, 8, "SENDS", "kSendText4", ("In a Return of the mixer, add the effect", "Steg Send, one for each send you use.")),
+          (855, 8, "PADS", "kLightInfo", ("Wrong steps? Tap LEARN PADS, then hit", "pads 1 to 16. The lights work while Steg", "is on the screen.")),
+          (15, 318, "COUNT-IN, PAD SOUND", None, ("Set it like your MPC: when you record,", "Steg waits until the count-in is over.", "PAD SOUND: hear each step that you set.")),
+          (435, 318, "MIDI OUT", "kMidiInfo", ("On the other track, set the MIDI input to", "Steg MIDI Out and choose its channel.", "Wrong pads with CH 10? CLASSIC PADS.")),
+          (855, 318, "COLOUR, RESET", None, ("The colour of what plays or asks, for all", "projects. RESET makes all of Steg new.")))
+for x, y, title, live, lines in fields:
+    t.append(label(0, x + 20, y + 8, 110 if live else 300, 36, 26, GREY, text=title))
     if live:
-        t.append(label(P[live], x + 150, y + 8, 448, 36, 24, align="right"))
-    for i, (term, text) in enumerate(lines):
-        if term:
-            t.append(label(0, x + 20, y + 181 + 36 * i, 116, 36, 23, text=term))
-        t.append(label(0, x + 140, y + 181 + 36 * i, 340 if live == "kInfo" else 462, 36, 23, "ffc4c4c8", text=text))
-for name, x, y in (("Master", 25, 60), ("Restart", 193, 60), ("Count-In", 25, 370), ("Pad Lights", 957, 60), ("MIDI Out", 657, 370)):
+        t.append(label(P[live], x + 130, y + 8, 260, 36, 22, align="right"))
+    t += [label(0, x + 20, y + 203 + 30 * i, 378, 30, 22, "ffc4c4c8", text=text) for i, text in enumerate(lines)]
+t[:] = [c for c in t if c["componentData"]["name"] not in ("Master", "Restart")]
+t += [dial("kVolume", "knobUni", 190, 22, 78), dial("kRestart", "knobUni", 190, 220, 78)]
+for name, x, y in (("Count-In", 20, 380), ("Pad Lights", 860, 70), ("MIDI Out", 440, 380)):
     own = [c for c in made_here if c["componentData"]["name"] == name or c["componentData"]["name"].startswith(name + " seg")]
     was = [[int(v) for v in c["bounds"]["bounds"].split()] for c in own]
     for c, (cx, cy, cw, ch) in zip(own, was):   # a switch and the keys lying on it move together
         c["bounds"]["bounds"] = "%d %d %d %d" % (cx + x - was[0][0], cy + y - was[0][1], cw, ch)
-t += [touch(P["kMidiOnly"], 974, 371, 246, 56), touch(P["kClassic"], 974, 429, 246, 56), touch(P["kPadSound"], 362, 414, 246, 56), touch(P["kLearn"], 667, 90, 246, 56), touch(P["kReset"], 497, 234, 122, 62)]
-t += [label(0, 386, 68, 220, 36, 24, "ff9a9a9e", text="Sends"), label(P["kSendInfo"], 386, 108, 226, 36, 24)]
+t += [touch(P[k], x, y, 112, 64) for k, x, y in (("kLearn", 1139, 110), ("kPadSound", 299, 420), ("kMidiOnly", 719, 376), ("kClassic", 719, 446))]
+t += [touch(P["kAccentTap1"] + i, 875 + 94 * i, 376, 88, 60) for i in range(4)] + [touch(P["kReset"], 875, 446, 370, 60)]
+for i in range(3):
+    t += [label(0, 455, 64 + 44 * i, 110, 40, 25, "ff9a9a9e", text="Send %d" % (i + 1)), label(P["kSendText1"] + i, 565, 64 + 44 * i, 260, 40, 25)]
 # The drum list keeps the main encoder: it reaches over the whole page, and the keys of the page lie in it. A tap on any of them
 # is then also a tap on the list, which gives it the focus. Its frame is only drawn around the drums.
 for tab, name in (("TRACKS", "drumList"), ("RECORD", "recList"), ("LIVE", "liveList")):
@@ -487,7 +489,7 @@ first["componentDefinition"]["componentsData"].append(goto("TRACKS 2", SIX[5], 4
 second["componentDefinition"]["componentsData"].append(goto("TRACKS", SIX[5], 462, 128, 72))
 for page in (first, second):
     page["componentDefinition"]["componentsData"].append(goto("LIVE", SIX[0], 544, 128, 72))   # the key LIVE opens its page
-tabs["LIVE"].append(goto("TRACKS", 1072, 52, 192, 90))
+tabs["LIVE"].append(goto("TRACKS", 1110, 52, 154, 90))
 tabs["LIVE"] += [touch(P[k], 466 + 115 * i, y, 109, 56, i, 7) for k, y in (("kLiveGrid", 248), ("kLiveRepeat", 340)) for i in range(7)]
 shutil.copy(os.path.join(HERE, "assets", "qlinks2.png"), OUT)
 pages.insert(1, second)
@@ -514,11 +516,12 @@ for page in pages:
     if name == "RECORD":
         page["qlinkBoundsData"] = ["472 385 525 119", "996 385 266 119"]   # Input and Starts, Q-Links 7 and 8, lie elsewhere
     if name == "SETUP":
-        page["qlinkBoundsData"] = ["19 58 610 119"]
+        page["qlinkBoundsData"] = ["18 74 402 115"]
 
 # Every key that does something at once looks pushed in for a moment after a tap: see tapped() in the source. A darker cap in the shadow
 # of its frame, and a green line around it. Switches that stay on are left out, their light shows the tap.
-SWITCHES = {P[k] for k in ("kClassic", "kFollow", "kFullVel", "kLearn", "kLenMode", "kKeypad", "kMidiOnly", "kOwnLen", "kPadSound", "kSongOn", "kStepCopy", "kCoOn", "kLiOn", "kLive", "kLiveClick", "kLiveCountIn", "kAuZoom", "kAuCountIn", "kAuPass", "kAuLearn", "kAuAdd", "kRecAuto")} | {P["kStep1"] + i for i in range(16)} | {P["kMxComp1"] + i for i in range(16)}
+ACCENTS = 4   # as PALETTE in make_ui.py
+SWITCHES = {P["kAccentTap1"] + i for i in range(ACCENTS)} | {P[k] for k in ("kClassic", "kFollow", "kFullVel", "kLearn", "kLenMode", "kKeypad", "kMidiOnly", "kOwnLen", "kPadSound", "kSongOn", "kStepCopy", "kCoOn", "kLiOn", "kLive", "kLiveClick", "kLiveCountIn", "kLivePads", "kAuZoom", "kAuCountIn", "kAuPass", "kAuLearn", "kAuAdd", "kRecAuto")} | {P["kStep1"] + i for i in range(16)} | {P["kMxComp1"] + i for i in range(16)}
 ART = {p["name"]: p.get("art", []) for p in json.load(open(os.path.join(HERE, "ui.json"), encoding="utf-8"))["pages"]}
 def pushed(size, box):
     name, k = "push_%dx%d_%d_%d_%d_%d.png" % (size + box), 4
@@ -589,6 +592,28 @@ for name, layer, image, switch, words in (("AUTO", "ADD", "panel_add.png", "kAuA
 for name in LAYERS:
     pages.remove(by[name])
 pages.sort(key=lambda p: (p["fnKeyIndex"], p["fnKeySubIndex"]))
+# What has the accent colour is there once for each of them, and only the one of the chosen accent is seen.
+def accents(there):
+    out = []
+    for c in there:
+        data = c["componentData"]["data"]
+        field = next((f for f in ("image", "filmStrip") if os.path.exists(os.path.join(HERE, "assets", str(data.get(f))[:-4] + "@1.png"))), None)
+        if not field and data.get("textStyle", {}).get("colour") != ACCENT_TEXT[0]:
+            out.append(c)
+            continue
+        for n in range(ACCENTS):
+            e = copy(c)
+            if field and n:
+                e["componentData"]["data"][field] = data[field][:-4] + "@%d.png" % n
+                shutil.copy(os.path.join(HERE, "assets", e["componentData"]["data"][field]), OUT)
+            elif not field:
+                e["componentData"]["data"]["textStyle"]["colour"] = ACCENT_TEXT[n]
+            e["bounds"]["version"] = 2
+            e["bounds"].setdefault("additionalInvalidatingHandles", []).append("IndexedEnabling/%d/%d/Parameter %d" % (n, ACCENTS, P["kAccent"]))
+            out.append(e)
+    there[:] = out
+for there in [page["componentDefinition"]["componentsData"] for page in pages] + [d["value"]["componentsData"] for d in parts]:
+    accents(there)
 json.dump(tui, open(path, "w"), indent=1)
 
 # TRACKS and Q-LINKS have two layers of slots, SOUNDS, M GROUPS and LAYOUT the first one.
@@ -619,4 +644,21 @@ for page, found in knobs:
     for c in found:
         x, y, w, h = map(int, c["bounds"]["bounds"].split())
         c["bounds"]["bounds"] = "%d %d %d %d" % (x, 75 + 492 - y, w, h)
+# On a Live, the orange frame of the turned Q-Links stayed over LAYOUT: there, the small part "no frame" is not enough, while an XL shows
+# no frame (GitHub, 1 Jan 2027). So here the whole layer lies in one part as large as the page, which hides the frame.
+for page in pages:
+    top = page["componentDefinition"]["componentsData"]
+    hide = [c for c in top if c["componentData"]["type"] == "noFrame"]
+    if not hide or not page["qlinkBoundsData"]:
+        continue
+    on = hide[0]["bounds"]["additionalInvalidatingHandles"][0]
+    layer = [c for c in top if on in c["bounds"].get("additionalInvalidatingHandles", []) and c not in hide]
+    for c in layer:
+        c["bounds"]["additionalInvalidatingHandles"].remove(on)
+    key = "layer of " + page["tabName"]
+    parts.append({"key": key, "value": dict(copy(next(d["value"] for d in parts if d["key"] == "noFrame")), ignoreMousePresses=False, componentsData=layer)})
+    whole = copy(hide[0])
+    whole["componentData"].update(name=key, type=key)
+    whole["bounds"]["bounds"] = "0 0 1280 628"
+    top[:] = [c for c in top if c not in layer and c not in hide] + [whole]
 json.dump(tui, open(os.path.join(OUT, "TUI - 1by4.json"), "w"), indent=1)

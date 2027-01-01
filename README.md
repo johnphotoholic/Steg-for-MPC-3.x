@@ -9,16 +9,16 @@
 ![Steg's first page: 16 drums, the bars of the pattern and the heart monitor](docs/screenshots/tracks.png)
 
 > [!WARNING]
-> **Coming from 1.2.5 or older?** Finish and save your old projects first, and start a new project for 1.3. [How to update](#update-from-an-older-version)
+> **Coming from 1.2.5 or older?** Finish and save your old projects first, and start a new project for 1.3. [How to update](#update-from-an-older-version) Projects from 1.3 keep working.
 
-**Contents:** [Install](#install) · [Update](#update-from-an-older-version) · [The first beat](#the-first-beat) · [What Steg can do](#the-heart-of-it-parameter-locks) · [New in 1.3](#new-in-13) · [Which MPCs](#which-mpcs) · [Sends](#sends) · [Record](#record) · [MIDI out](#midi-out) · [The pages](#the-pages) · [If something does not work](#if-something-does-not-work) · [Manual](docs/MANUAL.md)
+**Contents:** [Install](#install) · [Update](#update-from-an-older-version) · [The first beat](#the-first-beat) · [What Steg can do](#the-heart-of-it-parameter-locks) · [New in 1.3.1](#new-in-131) · [Which MPCs](#which-mpcs) · [Sends](#sends) · [Record](#record) · [MIDI out](#midi-out) · [The pages](#the-pages) · [If something does not work](#if-something-does-not-work) · [Manual](docs/MANUAL.md)
 
 ## Install
 
 You need a standalone MPC with MPC OS 3.10.1 or later. Save your open project before you begin.
 
 1. **Allow plugins.** On the MPC, open **Preferences > Enhancements (Beta)**. Switch on **Enable Enhancements** and **External Plugin Support**.
-2. **Download** `Steg-and-Steg-Send-1.3.0.zip` from the [releases](../../releases) and unpack it on your computer.
+2. **Download** `Steg-and-Steg-Send-1.3.1.zip` from the [releases](../../releases) and unpack it on your computer.
 3. **Make the folder.** At the top of your MPC's drive, a USB drive or an SD card, you need a folder with exactly the name `VST2 Plugins`. Make it if it is not there.
 4. **Copy both folders into it**, whole and without renaming them. It must look like this:
 
@@ -41,7 +41,11 @@ External plugins run inside the MPC's software. Save your work often.
 
 ## Update from an older version
 
+**Coming from 1.3?** Your projects keep working. Save them, replace the two folders in `VST2 Plugins` and restart the MPC.
+
 **Projects from 1.2.5 or older don't fit 1.3.** The MPC saves with each project what the Q-Links turn, by the place of the page. The pages have new places in 1.3, so in an old project the Q-Links turn the wrong things on several pages.
+
+Coming from 1.2.5 or older, do this:
 
 1. **Finish your old projects first, while the old version is still on the MPC.** Save them, and export the songs you want to keep as audio.
 2. Keep the zip of your old version. If you need an old project again, put the old folders back and restart the MPC.
@@ -72,7 +76,7 @@ A new Steg is empty: no sounds, no steps. Everything you set is saved with the p
 
 ## Automation and parameter locks, together
 
-**A lock changes one step. A curve moves a knob over the whole pattern or the whole song.** Steg does both at once, for the same knob too: the filter opens slowly over 8 bars, and one snare in between stays closed. Where both meet, the lock wins on its step, and pink marks below the curve show where.
+**A lock changes one step. A curve moves a knob over the whole pattern or the whole song.** Steg does both at once, for the same knob too: the filter opens slowly over 8 bars, and one snare in between stays closed. Where both meet, the lock wins on its step, and violet marks below the curve show where.
 
 Tap REC and turn: Steg counts in, plays the length once and stops by itself, so the end never runs over the beginning. Or draw the curve with the Q-Links or a finger. **New: one curve can move several tracks, or all 16.**
 
@@ -80,9 +84,9 @@ Tap REC and turn: Steg counts in, plays the length once and stops by itself, so 
 
 ## Play it in, and mix it
 
-**LIVE:** switch it on, and any pad plays the chosen drum. Steg writes the steps while it runs, with a metronome, quantize or your own timing, and note repeat while you hold a pad.
+**LIVE:** switch it on, and any pad plays the chosen drum, or each pad its own one. Steg writes the steps while it runs, with a metronome, quantize or your own timing, and note repeat while you hold a pad.
 
-![The LIVE page: the drums, the running bar, QUANTIZE and NOTE REPEAT](docs/screenshots/live.png)
+![The LIVE page: the drums, a pad for each track, the running bar, QUANTIZE and NOTE REPEAT](docs/screenshots/live.png)
 
 **A mixer for your drums, right inside Steg:** 16 faders with mute and solo, then PUNCH, then a compressor, which can duck to the kick, and a limiter. And **undo** for nearly everything.
 
@@ -105,6 +109,15 @@ Tap REC and turn: Steg counts in, plays the length once and stops by itself, so 
 **73 grooves** make a beat feel played: they move the hits a little and make them louder or softer. Draw velocity and timing with your finger, and set the depth for each drum. The kick can stay straight while the hi-hats swing. Every pattern keeps its own groove, so it can change within a song. Your steps stay as they are.
 
 ![The GROOVE page: a depth for each drum, and an editor for velocity and timing](docs/screenshots/groove.png)
+
+## New in 1.3.1
+
+- **Loop the bars you work on:** tap a bar on TRACKS twice, quickly, and only this bar plays. Add others, for example 2, 3 and 5. Your pattern and the song stay whole
+- **LIVE, a track on each pad:** play all 16 tracks at once, like a drum kit, or only the chosen one as before. Steg writes both
+- **Your colour:** what plays is pink now. Or choose orange, blue or grey on SETUP
+- **A frame around the bar you see** while it plays
+- **BEATS and GROOVE** have lists that look like a display, and **SETUP** is tidier
+- **The Q-Link for the bars** no longer jumps when you turn it back
 
 ## New in 1.3
 
@@ -135,7 +148,7 @@ The rest is in the [list of changes](CHANGELOG.md).
 - **Real pads as steps**, with velocity: hit a pad to set a step
 - **Trig conditions, probability, ratchets and micro timing** for each step
 - **16 sample tracks**, each with its own length, speed, swing, mute, solo and mute group
-- **Up to 128 bars** in one pattern, with small pictures of the steps in the bar keys
+- **Up to 128 bars** in one pattern, with small pictures of the steps in the bar keys. Loop any of them while you work
 
 **Movement**
 
@@ -151,7 +164,7 @@ The rest is in the [list of changes](CHANGELOG.md).
 
 **Play and record**
 
-- **LIVE**: play the beat in on any pad while it runs, with a metronome and quantize from 1/4 to 1/32 and triplets, or with your own timing
+- **LIVE**: play the beat in while it runs, with any pad for the chosen track or with a pad for each track, with a metronome and quantize from 1/4 to 1/32 and triplets, or with your own timing
 - **NOTE REPEAT** while you hold a pad
 - **Sample recording straight onto a drum**: from the MPC's inputs or from another track, with AUTO LEVEL and a limiter for the peaks
 - **CROP, NORMALIZE, fade in and fade out** (up to 5 s) for every sample on a drum
@@ -200,7 +213,7 @@ Steg is a free project by a music hobbyist, made for fun and not for profit. It 
 The MPC plays only the first stereo output of a plugin. The sends reach the MPC's effects through Steg Send:
 
 1. In the mixer, open Return 1 and put **Steg Send** in an insert slot before the reverb. Set it to Send 1.
-2. On Steg's SETUP page, Sends should show `1: OK`. Turn up Send 1 of a drum: you hear it through the reverb.
+2. On Steg's SETUP page, Send 1 should show STEG SEND IS THERE. Turn up Send 1 of a drum: you hear it through the reverb.
 3. For Send 2 and Send 3, put more Steg Sends on the other returns.
 
 ![Steg Send](docs/screenshots/send.png)
@@ -226,7 +239,7 @@ There are six buttons below the screen. TRACKS is the main page and always one p
 - **SOUND/REC**: **SOUNDS** shows all your expansions with their pictures, and kits and samples from your drives. Then come **RECORD** and **M GROUPS**.
 - **LFO/AUTO**: 8 **LFOs** and the list of what they move, and **AUTO**: curves that move knobs over the pattern or the song.
 - **MIX/FX**: the final volume of each drum, the drum effect **PUNCH**, the compressor and the limiter.
-- **QL/SETUP**: **Q-LINKS**, two layers of 16 knobs, and the key **LAYOUT** to choose what each one turns. **SETUP** has MIDI out, count-in, pad sound, pad lights and the volume, and its key **RESET** puts all of Steg back to new (tap it, then tap YES).
+- **QL/SETUP**: **Q-LINKS**, two layers of 16 knobs, and the key **LAYOUT** to choose what each one turns. **SETUP** has MIDI out, count-in, pad sound, pad lights, the volume, the three sends and the colour of Steg. Its key **RESET** puts all of Steg back to new (tap it, then tap SURE?).
 
 What belongs to a pattern, and what to the whole project? The [manual](docs/MANUAL.md#what-is-saved-where-pattern-song-project) has a table.
 
@@ -261,7 +274,7 @@ Every control is explained in the [manual](docs/MANUAL.md).
 | A keyboard sets steps | MIDI Input Port of the Steg track: choose the pads, not All Ports |
 | The main encoder does not move through the drums | Tap a drum in the list on TRACKS once |
 | A kit does not load | Copy-protected kits and instruments (keygroups) can't be loaded, even if their preview plays. If it says KIT PROTECTED?, please report what stands behind it and the name of the expansion |
-| The sends are silent | Steg Send sits in front of the reverb on the return, and SETUP shows `1: OK` |
+| The sends are silent | Steg Send sits in front of the reverb on the return, and SETUP shows STEG SEND IS THERE beside Send 1 |
 | Another track plays the wrong drums on channel 10 | SETUP > CLASSIC PADS: off for Akai's factory kits, on for many older kits |
 | The pad lights look wrong | SETUP > Pad Lights is not on Off. The text beside it says which MPC Steg has found: please report it, with a photo. Confirmed on the MPC XL and the MPC One+ |
 | Steps are recorded into the MPC's sequence | Don't record on the Steg track while you set steps |

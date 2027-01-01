@@ -1,6 +1,6 @@
 # Steg: the manual
 
-For Steg and Steg Send 1.3.0. How to install both is in the [README](../README.md).
+For Steg and Steg Send 1.3.1. How to install both is in the [README](../README.md).
 
 **Contents:** [The buttons below the screen](#the-buttons-below-the-screen) · [What is saved where](#what-is-saved-where-pattern-song-project) · [The drum list (TRACKS page)](#the-drum-list-tracks-page) · [Length](#length) · [Speed and swing](#speed-and-swing) · [Mute, solo and mute groups](#mute-solo-and-mute-groups) · [Patterns and song](#patterns-and-song) · [Ready-made beats (BEATS page)](#ready-made-beats-beats-page) · [Groove (GROOVE page)](#groove-groove-page) · [Mixer (MIXER page)](#mixer-mixer-page) · [Undo and reset](#undo-and-reset) · [Load sounds (SOUNDS page)](#load-sounds-sounds-page) · [Record a sample onto a drum (RECORD page)](#record-a-sample-onto-a-drum-record-page) · [Steps and Q-Links](#steps-and-q-links) · [LFO page](#lfo-page) · [Automation (AUTO page)](#automation-auto-page) · [Recording with a count-in](#recording-with-a-count-in) · [Hear the drums while Steg plays](#hear-the-drums-while-steg-plays) · [Sends to the MPC](#sends-to-the-mpc) · [MIDI out: play other tracks with the steps](#midi-out-play-other-tracks-with-the-steps) · [Known limits](#known-limits)
 
@@ -52,7 +52,8 @@ A pattern holds **what is played**. The sounds and how they are set belong to **
 - **Two quick taps on the same drum** open a keyboard for its name, over the page. The first letter begins a new name, DELETE changes the old one, and the green keys write a whole word such as Kick or Snare. CLEAR brings the name of the sample back. DONE closes it. The name is only for this project: the file of a sample keeps its own. Only the file of a recording made with Steg is renamed too, as with NAME on the page RECORD.
 - A green light means the drum has steps, a red light that it is muted, a yellow light that it is soloed. The number at the right is its length in steps. In front of it stands the drum's speed, if it is not 1 x.
 - The heart monitor under the logo beats with every hit of drum 1, usually the kick. While the song plays, a small green SONG blinks in it, one beat bright and one beat dim.
-- The bar keys belong to the chosen drum: dark green = inside its length, with a light = has steps, orange = playing, bright green = shown on the pads.
+- The bar keys belong to the chosen drum: dark green = inside its length, with a light = has steps, pink = playing, bright green = shown on the pads. A pink frame around the bright green key: the shown bar is playing.
+- **Loop bars:** tap a bar key twice, quickly. Two arrows around its number show that it loops, and only the looped bars play, in their order. Take any bars, for example 2, 3 and 5. The change comes at the end of the bar that is playing. Two quick taps on a looped bar take it out again. While bars loop, the display BARS shows the same sign, and a tap on it ends all loops. The loop is only for working on a pattern: CREATE PATTERN and UPDATE store all bars, and neither the song nor the project knows of it. Drums with another speed loop the same bar numbers in their own speed.
 - **The small picture in each bar key** shows the steps of all 16 drums in that bar: one line for each drum, drum 1 at the top, step 1 at the left. So you find the bar with the fill at a glance.
 - **The line at the top** says at the left which bar you see and what you just did. At the right it shows the active groove, or NO GROOVE. A + behind its name means that you changed it on the page GROOVE. While a song plays, each pattern uses its own groove, and the line keeps showing the one of TRACKS.
 - The arrows below the bar keys switch them to the next 8 bars: 1 - 8, 9 - 16, up to 128.
@@ -60,7 +61,7 @@ A pattern holds **what is played**. The sounds and how they are set belong to **
 
 ## Length
 
-- **ALL / TRACK:** this key says who gets what you do on this page: all 16 drums (orange ALL), or only the chosen one (green TRACK). Everything in the tray with the glowing edge follows it: LENGTH, DOUBLE, COPY BAR, PASTE BAR, CLEAR BAR, CLEAR LOCKS, CLEAR TRACK, SPEED and SWING. A new Steg starts with TRACK, and projects keep the setting they were saved with. The switch alone changes nothing: every drum keeps its own length, speed and swing until you change something. If you then change LENGTH with ALL, all drums get that length. DOUBLE with ALL makes each drum twice as long as it was. A step set behind the end of a drum makes only that drum longer, and a bar pasted there with ALL every drum that gets it.
+- **ALL / TRACK:** this key says who gets what you do on this page: all 16 drums (pink ALL), or only the chosen one (green TRACK). Everything in the tray with the glowing edge follows it: LENGTH, DOUBLE, COPY BAR, PASTE BAR, CLEAR BAR, CLEAR LOCKS, CLEAR TRACK, SPEED and SWING. A new Steg starts with TRACK, and projects keep the setting they were saved with. The switch alone changes nothing: every drum keeps its own length, speed and swing until you change something. If you then change LENGTH with ALL, all drums get that length. DOUBLE with ALL makes each drum twice as long as it was. A step set behind the end of a drum makes only that drum longer, and a bar pasted there with ALL every drum that gets it.
 - **LENGTH** shows the number of steps. Tap it, then turn the main encoder: one step for each click, whole bars if you turn fast. Or tap it and hit a pad while the word LENGTH is lit: that pad is the last step (choose a bar first, if needed). Once you turn, or tap LENGTH again, the pads set steps as usual. Or double tap it: the bar keys become a number pad, for up to four digits (1 to 2048 steps). OK sets the length, DEL takes back a digit, and another double tap leaves it as it was. To choose drums with the encoder again, tap a drum. The length of each drum stands in the list at the left.
 - Pads behind the last step are dark red and do nothing, so the length can't change by accident. To make the pattern longer, use LENGTH or DOUBLE.
 - **DOUBLE:** makes the pattern twice as long and copies the steps with everything in them into the new half, up to 128 bars. With TRACK, only for the chosen drum.
@@ -78,6 +79,7 @@ LIVE on TRACKS opens the page. You play the beat on the pads, and Steg writes th
 - Choose a drum on the left and switch **LIVE** on. Steg runs, even if the MPC stands still. If you press PLAY, it goes on together with the MPC from there. STOP on the MPC switches LIVE off. FOLLOW goes on by itself, so the bars and pads show where Steg is. When LIVE ends, FOLLOW is as it was before.
 - **Any pad** plays the chosen drum and sets a step where Steg is at that moment, as hard as you hit it, or at full velocity with FULL VEL. All bars of the drum are filled, one round after the other. Drums that you muted stay silent in the beat, but you hear the pad.
 - **COUNT-IN** (on in a new Steg): Steg counts four beats, the key LIVE shows 4, 3, 2, 1, and only then the beat plays and your hits are written. These clicks also come with METRONOME off. During the count you hear the pads, but nothing is written, except a hit just before the first step: it lands on it. If the MPC is already playing, LIVE begins with the next bar. STOP or another tap on LIVE ends the count. With COUNT-IN off, LIVE begins at once.
+- **PADS:** with ONE TRACK, any pad plays the chosen drum. With 16 TRACKS, each pad plays its own: pad 1 plays drum 1, pad 2 drum 2, and so on. LIVE writes all of them, also several at once, and NOTE REPEAT works for each held pad. The pads then show the drums: white = plays, green = chosen, amber = has a sound or steps.
 - **METRONOME** clicks on every beat, higher at the start of a bar. Q-Link 3 is its volume. It goes to Steg's output, so turn it off before you resample.
 - **QUANTIZE** (also Q-Link 2) pulls each hit to the nearest place on the grid. OFF keeps it where you played it, up to 1 % of a step.
 - **NOTE REPEAT** (also Q-Link 1): hold a pad, and the hits go on at this rate until you let go. A short tap gives one hit. The hits are always on their own grid, whatever QUANTIZE says. OFF: one hit for each press.
@@ -111,7 +113,7 @@ Every drum has its own. With the key ALL / TRACK on ALL, a change goes to all 16
 3. On the right, choose a part of the song. **LENGTH - / +** or Q-Link 1 set how many bars it plays. If that is longer than the pattern, the pattern repeats. **SWING - / +** or Q-Link 2 give this part its own swing for all 16 drums. The stored pattern stays as it is. At PATTERN, each drum keeps the swing it has there. UP and DOWN move the part, REMOVE takes it out.
 4. **Mute and solo:** the 16 keys on the screen are the drums in this part only. The pads do nothing on this page and stay dark. Tap once: muted, red light. Tap again: solo, yellow light, and only the solo drums play in this part. Tap a third time: back to normal. The drums a solo leaves out are dark, and their mutes come back when the solo ends. A silent drum plays no more steps, so nothing new goes to the sends. What already sounds, also in a reverb or delay of a Return, rings out.
    - While the song plays, the light in each key is dim and softly lights up with every hit of its drum. So you see which drums play and what to mute. The light stays red on a muted drum.
-5. The key **PLAY TRACKS** says what you hear when the MPC plays: the steps on TRACKS. Tap it, it turns red and says **PLAY SONG**: now the song plays. The key only chooses, it doesn't start the MPC, so press Play there. The song follows the bars of the MPC's sequence: start at bar 5 and the song starts at its bar 5. After the last part it begins again. A new Steg stands on PLAY TRACKS.
+5. The key **PLAY TRACKS** says what you hear when the MPC plays: the steps on TRACKS. Tap it, it turns pink and says **PLAY SONG**: now the song plays. The key only chooses, it doesn't start the MPC, so press Play there. The song follows the bars of the MPC's sequence: start at bar 5 and the song starts at its bar 5. After the last part it begins again. A new Steg stands on PLAY TRACKS.
 6. **Loops:** the key with the arrows at the right of a part repeats it. With no loop on, the song plays from start to end. With one on, only that part plays, again and again. With several on, those parts play one after the other in the order of the song, and the others are left out. You can switch loops while the song plays: the part that is playing ends first.
 
 While the song plays, TRACKS shows no running light, because what you change there is not in the song. **EDIT** brings a pattern to TRACKS, in place of the steps there. **UPDATE** stores TRACKS in the chosen pattern. **DELETE** also takes the pattern out of the song. These three ask first: tap again within 4 seconds. Conditions like 1ST TIME count from the start of each part.
@@ -183,7 +185,7 @@ What the sound of the drums goes through before it leaves Steg: the volume of th
 - They leave alone what you only look at or play with: the chosen drum and bar, mute and solo. Files are not touched either, so a deleted beat or groove of your own stays deleted.
 - When you open a project, there is nothing to undo.
 - The MPC's own UNDO key can't be used for this, because the MPC doesn't tell a plugin about it.
-- **RESET** on the page SETUP puts all of Steg back to how it is when you add it new. Tap it, the key changes to YES, then tap YES. Without a second tap nothing happens, and after 4 seconds the question is gone. UNDO on TRACKS brings back the sounds, steps, patterns and settings. Your own beats, grooves and recordings stay.
+- **RESET** on the page SETUP puts all of Steg back to how it is when you add it new. Tap it, the key changes to SURE?, then tap it again. Without a second tap nothing happens, and after 4 seconds the question is gone. UNDO on TRACKS brings back the sounds, steps, patterns and settings. Your own beats, grooves and recordings stay.
 
 ## Load sounds (SOUNDS page)
 
@@ -252,7 +254,7 @@ All of them except Bar, Track Speed and Swing can be locked to a step.
 - **Condition:** 2:4 means the 2nd of every 4 times the drum's own pattern plays. 1ST TIME and NOT 1ST count from Play.
 - If the MPC's sequence is shorter than the pattern and loops, the pattern goes on.
 
-Pad colours: amber = step, magenta = step with a lock, green = held, white = playing now, dark red = behind the last step. While LENGTH waits: blue = inside, white = last step.
+Pad colours: amber = step, violet = step with a lock, green = held, white = playing now, dark red = behind the last step. While LENGTH waits: blue = inside, white = last step.
 
 ## LFO page
 
@@ -300,7 +302,7 @@ With **ONE PASS** off (ROUND AND ROUND), the recording goes on until you tap STO
 
 - Up to 16 curves for each pattern, and 16 for the song (over its first 512 bars).
 - A curve sets the value itself. Where nothing is drawn, your knob counts. The knobs on the pages don't move along.
-- A lock wins on its step: pink marks below the curve show these steps. A curve for several tracks or for the song shows the locks of all tracks that follow it. LFOs move around the curve's value.
+- A lock wins on its step: violet marks below the curve show these steps. A curve for several tracks or for the song shows the locks of all tracks that follow it. LFOs move around the curve's value.
 - A track's curve is as long as the track's own length and follows its own speed. All others are as long as the longest track.
 - **One curve for several tracks:** on ADD, tap SEVERAL and the tracks you want, or ALL, then the parameter. All of them get the same value from it. If one of them has its own curve for the same parameter, its own one wins. It counts as one of the 16 curves.
 - Values move four times per step, with a straight line between them. Large jumps stay jumps.
@@ -323,10 +325,10 @@ The MPC tells plugins that it is playing while it is still counting in. Steg wai
 The MPC plays only the main output of a plugin instrument, so the sends need the helper effect Steg Send.
 
 1. In the mixer, open Return 1 and put **Steg Send** in an insert slot before the reverb. Set it to Send 1.
-2. On Steg's SETUP page, Sends should show `1: OK`. Turn up Send 1 of a drum: you hear it through the reverb.
+2. On Steg's SETUP page, Send 1 should show STEG SEND IS THERE. Turn up Send 1 of a drum: you hear it through the reverb.
 3. If the return stays silent, put Steg Send on an empty audio track instead. That track then plays the send.
 4. For Send 2 and Send 3, add more Steg Sends on the other returns.
-5. A Steg Send plays the sends of **all** Stegs in the project. That includes one whose track is muted in the MPC, because the sends don't go through the track. If more than one Steg runs, SETUP shows it next to Sends, for example `2 STEGS`.
+5. A Steg Send plays the sends of **all** Stegs in the project. That includes one whose track is muted in the MPC, because the sends don't go through the track. If more than one Steg runs, SETUP shows it beside SENDS, for example `2 STEGS`.
 
 ## MIDI out: play other tracks with the steps
 
@@ -351,6 +353,7 @@ If "NOTES COME BACK" appears, the MPC sends the notes to Steg's own track as wel
 ## Known limits
 
 - When a pad is hit, the MPC itself lights all pads with the same note name for a moment. The plugin paints over it within a few milliseconds.
+- SETUP > **COLOUR:** the colour of everything that plays or asks: PINK, ORANGE, BLUE or GREY. It is the same in all projects and changes at once. This manual says pink. A real recording stays red, and so do MUTE and SOLO with their red and yellow. The pads keep their own colours.
 - SETUP > Pad Lights: Off leaves the pads alone. MPCe is for the pads of the MPC XL and MPC Live III, Standard for MPCs with one light per pad. If Steg knows your MPC, it lights pads with one light the right way in both settings, and the text beside it says which model it has found. Confirmed on the MPC XL, the MPC One+ and the first MPC Live.
 - Do not record on this track while setting steps: the MPC would record the pad hits.
 - The pads light up only while one of the plugin's pages is on the screen.

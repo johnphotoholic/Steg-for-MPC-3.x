@@ -1690,6 +1690,57 @@ static void livePadTests()   // LIVE with 16 TRACKS: pad 1 plays and records dru
         Rig g; g.p.set(P::kLiveCountIn, 1); start(g); while (g.p.liveWait_ > 0.1) g.run(); down(g, 5, 70); down(g, 6, 80); up(g, 5); up(g, 6); to(g, 1); CHECK(g.p.step(5, 0, 0).on && g.p.step(6, 0, 0).on && g.p.step(6, 0, 0).vel == 80);
     }
 }
+static void padPageTests()   // what the pads do on LIVE (16 TRACKS, LIVE off) and on MIX/FX (MUTE), and TRACK SOUND
+{
+    // stays on a page: the MPC asks for its text every 0.4 s, a few other texts come too
+    auto stay = [](Rig& g, int text, int ms = 500) { for (int i = 0; i * 100 < ms; ++i) { if (i % 4 == 0) { if (text >= 0) words(g.p, text, 0); words(g.p, P::kInfo, 0); } g.run(); nap(100); } };
+    auto steps = [](Rig& g) { int n = 0; for (int t = 0; t < 16; ++t) for (int s = 0; s < 16; ++s) n += g.p.step(t, 0, s).on; return n; };
+    auto tap = [](Rig& g, int k) { g.p.set(k, g.p.getBool(k) ? 0.0f : 1.0f); g.run(); };
+    auto hit = [](Rig& g, int pad, int v = 90) { g.press(pad, v); g.run({}, 20); g.release(pad); g.run({}, 20); };
+    {   // LIVE off, 16 TRACKS: each pad plays its track with its velocity and writes nothing, whether the MPC plays or not
+        Rig g; for (int t : {0, 1, 4}) click(g, t); g.p.set(P::kLivePads, 1); g.run(); stay(g, P::kLvText); CHECK(g.p.padsPlay() && g.p.padsAreDrums());
+        for (bool mpc : {false, true})
+        {
+            g.playing = mpc; g.run({}, 3);
+            g.rec.clear(); hit(g, 4, 120); const float loud = g.peak(0, g.rec.size()); CHECK(g.hits() == 1); g.rec.clear(); hit(g, 4, 30); CHECK(g.hits() == 1 && g.peak(0, g.rec.size()) < loud * 0.6f);
+            g.rec.clear(); hit(g, 9); CHECK(g.hits() == 0);   // a track without a sound
+            g.rec.clear(); g.run({mpc::MidiEvent::noteOn(0, 36, 100), mpc::MidiEvent::noteOn(0, 37, 100)}); g.run({mpc::MidiEvent::noteOff(0, 36), mpc::MidiEvent::noteOff(0, 37)}); CHECK(g.hits() == 1); CHECK(steps(g) == 0 && g.p.held_ == 0 && g.p.track_ == 0);
+        }
+        g.playing = false; g.run(); CHECK(g.p.colourOf(0, 0) != g.p.colourOf(9, 0) && g.p.colourOf(0, 0) == PadLights::rgb(0, 90, 30));
+        CHECK(!g.p.getBool(P::kLive) && !g.p.getBool(P::kFollow));
+        // ONE TRACK, and every other page: steps
+        g.p.set(P::kLivePads, 0); g.run(); hit(g, 5); CHECK(steps(g) == 1 && g.p.step(0, 0, 5).on); g.p.set(P::kLivePads, 1); g.run(); CHECK(g.p.padsPlay());
+        stay(g, -1, 1000); CHECK(!g.p.padsPlay()); hit(g, 6); CHECK(g.p.step(0, 0, 6).on);
+        // even if the MPC went on asking for LIVE: a key of TRACKS ends it, a key of LIVE brings it back. One stray question is no page
+        words(g.p, P::kLvText, 0); CHECK(!g.p.padsPlay()); stay(g, P::kLvText); CHECK(g.p.padsPlay()); tap(g, P::kListTap1 + 1); CHECK(!g.p.padsPlay() && g.p.track_ == 1); nap(5); tap(g, P::kLiveClear); CHECK(g.p.padsPlay());
+        // a step that was held when the page opened is let go
+        stay(g, -1, 1000); g.press(3, 90); CHECK(g.p.held_ == 8u); stay(g, P::kLvText); CHECK(g.p.padsPlay()); g.release(3); CHECK(g.p.held_ == 0);
+        const int n = steps(g); g.p.set(P::kLive, 1); g.run(); CHECK(!g.p.padsPlay() && g.p.padsAreDrums()); while (g.p.run_ < 2) g.run(); hit(g, 4); CHECK(steps(g) == n + 1); g.p.set(P::kLive, 0); g.run({}, 3); stay(g, P::kLvText); hit(g, 4); CHECK(steps(g) == n + 1);
+    }
+    {   // MIX/FX: STEPS as before, MUTE: each pad is the key MUTE of its track, also while LIVE is on
+        Rig g; click(g, 0); stay(g, P::kMxText); hit(g, 2); CHECK(steps(g) == 1 && g.p.mix_[2] == P::mOn);
+        g.p.set(P::kMxPads, 1); g.run(); CHECK(g.p.padsMute()); hit(g, 2); CHECK(g.p.mix_[2] == P::mMute && steps(g) == 1); CHECK(g.p.colourOf(2, 0) == PadLights::rgb(90, 0, 0)); hit(g, 2); CHECK(g.p.mix_[2] == P::mOn);
+        g.run({mpc::MidiEvent::noteOn(0, 36, 90), mpc::MidiEvent::noteOn(0, 51, 90)}); g.release(0); g.release(15); CHECK(g.p.mix_[0] == P::mMute && g.p.mix_[15] == P::mMute && g.p.held_ == 0); hit(g, 20); for (int t = 1; t < 15; ++t) CHECK(g.p.mix_[t] == P::mOn);
+        tap(g, P::kMxSolo1 + 3); CHECK(g.p.mix_[3] == P::mSolo && g.p.padsMute() && g.p.colourOf(4, 0) == PadLights::rgb(6, 6, 6) && g.p.colourOf(3, 0) == PadLights::rgb(80, 60, 0)); tap(g, P::kMxSolo1 + 3); tap(g, P::kMxMute1 + 15); CHECK(g.p.mix_[15] == P::mOn);
+        hit(g, 0); g.p.step(0, 0, 0).on = 1; g.playing = true; g.ppq = 0; g.rec.clear(); g.run({}, 60); CHECK(g.hits() == 1); hit(g, 0); while (g.ppq < 3.98) g.run(); g.rec.clear(); while (g.ppq < 5) g.run(); CHECK(g.hits() == 0); hit(g, 0); while (g.ppq < 7.98) g.run(); g.rec.clear(); while (g.ppq < 8.4) g.run(); CHECK(g.hits() == 1); g.playing = false; g.run();   // it is heard
+        stay(g, P::kMxText); g.p.set(P::kLive, 1); g.p.set(P::kLivePads, 1); g.run(); const int n = steps(g); hit(g, 7); CHECK(g.p.mix_[7] == P::mMute && steps(g) == n);
+        stay(g, P::kLvText, 1200); CHECK(!g.p.padsMute()); g.press(5, 90); CHECK(g.p.mix_[5] == P::mOn && g.p.liveHeld()); stay(g, P::kMxText, 1200); CHECK(g.p.padsMute()); g.release(5); CHECK(!g.p.liveHeld()); g.p.set(P::kLive, 0); g.run({}, 3);   // held on LIVE, let go on MIXER
+        stay(g, -1, 1000); g.p.set(P::kLivePads, 0); g.run(); const int m = steps(g); hit(g, 9); CHECK(steps(g) == m + 1 && g.p.mix_[9] == P::mOn);   // on TRACKS: steps
+        stay(g, P::kMxText); const std::vector<uint8_t> st = g.p.internalSaveState(); Rig h; CHECK(h.p.internalLoadState(st.data(), st.size())); h.run(); CHECK(h.p.getBool(P::kMxPads) && h.p.mix_[7] == P::mMute);
+        words(g.p, P::kSongText, 0); CHECK(!g.p.padsMute() && !g.p.padsPlay());   // SONG stays without pads
+    }
+    {   // TRACK SOUND: on in a new Steg; off, choosing a track is silent in every way, and the pads and the steps are heard as before
+        Rig g; for (int t : {0, 1, 2}) click(g, t); CHECK(g.p.getBool(P::kTrackSound));
+        for (bool on : {true, false}) for (bool mpc : {false, true})
+        {
+            g.p.set(P::kTrackSound, (float)on); g.playing = mpc; g.run({}, 3);
+            for (int k : {(int)P::kTrackTap1 + 1, (int)P::kListTap1 + 2, (int)P::kListTap1 + 2, (int)P::kTrackTap1}) { g.rec.clear(); tap(g, k); g.run({}, 400); CHECK(g.hits() == (on ? 1 : 0)); g.run({}, 200); }
+            g.rec.clear(); g.p.chooseTrack(1); g.run({}, 400); CHECK(g.hits() == (on ? 1 : 0)); CHECK(g.p.track_ == 1); g.p.chooseTrack(0); g.run({}, 400);
+        }
+        g.playing = false; g.p.set(P::kPadSound, 1); g.run(); g.rec.clear(); hit(g, 4); CHECK(g.hits() == 1); g.p.set(P::kPadSound, 0); g.run();
+        const std::vector<uint8_t> st = g.p.internalSaveState(); Rig h; CHECK(h.p.internalLoadState(st.data(), st.size())); h.run(); CHECK(!h.p.getBool(P::kTrackSound));
+    }
+}
 static void accentTests()   // the colour belongs to the user: a file keeps it, all Stegs show it, no project changes it
 {
     auto is = [](Rig& g, int i) { for (int n = 0; n < 200 && g.p.getInt(P::kAccent) != i; ++n) { g.run(); usleep(10000); } return g.p.getInt(P::kAccent) == i; };
@@ -1709,6 +1760,7 @@ static void old130Tests()   // a project saved with the public 1.3.0
     CHECK(g.p.step(0, 0, 3).vel == 77); CHECK(g.p.lengthOf(4) == 128 && g.p.step(4, 0, 100).on && g.p.step(4, 0, 100).locks == 1u << 10);
     CHECK(std::fabs(g.p.get(P::kMxVol1 + 3) + 6) < 0.1f && std::fabs(g.p.get(P::kVolume) - 0.5f) < 0.01f && g.p.getInt(P::kGrAmount) == 60);
     CHECK(!g.p.getBool(P::kLiveCountIn) && !g.p.getBool(P::kLivePads) && !g.p.anyBarLoop() && !g.p.getBool(P::kNameOpen));
+    CHECK(g.p.getBool(P::kTrackSound) && !g.p.getBool(P::kMxPads));   // new in 1.3.2: as it was before
 }
 static void liveTests()
 {
@@ -2112,6 +2164,7 @@ int main(int argc, char** v)   // "rec", "sounds", "new", "midi", "song", "timin
     if (part.empty() || part == "mixer") { soundTests(); mixerTests(); }
     if (part.empty() || part == "frame") { frameTests(); switchAloneTests(); keypadTests(); liveEndTests(); }
     if (part.empty() || part == "live") { liveTests(); livePadTests(); }
+    if (part.empty() || part == "pads") padPageTests();
     if (part.empty() || part == "loop") { barLoopTests(); accentTests(); old130Tests(); }
     if (part.empty() || part == "deep") { liveDeepTests(); liveWildTests(12); }
     if (part.empty() || part == "auto") { autoTests(); autoWildTests(8); }

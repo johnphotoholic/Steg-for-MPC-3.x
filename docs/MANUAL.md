@@ -1,6 +1,6 @@
 # Steg: the manual
 
-For Steg and Steg Send 1.3.1. How to install both is in the [README](../README.md).
+For Steg and Steg Send 1.3.2. How to install both is in the [README](../README.md).
 
 **Contents:** [The buttons below the screen](#the-buttons-below-the-screen) · [What is saved where](#what-is-saved-where-pattern-song-project) · [The drum list (TRACKS page)](#the-drum-list-tracks-page) · [Length](#length) · [Speed and swing](#speed-and-swing) · [Mute, solo and mute groups](#mute-solo-and-mute-groups) · [Patterns and song](#patterns-and-song) · [Ready-made beats (BEATS page)](#ready-made-beats-beats-page) · [Groove (GROOVE page)](#groove-groove-page) · [Mixer (MIXER page)](#mixer-mixer-page) · [Undo and reset](#undo-and-reset) · [Load sounds (SOUNDS page)](#load-sounds-sounds-page) · [Record a sample onto a drum (RECORD page)](#record-a-sample-onto-a-drum-record-page) · [Steps and Q-Links](#steps-and-q-links) · [LFO page](#lfo-page) · [Automation (AUTO page)](#automation-auto-page) · [Recording with a count-in](#recording-with-a-count-in) · [Hear the drums while Steg plays](#hear-the-drums-while-steg-plays) · [Sends to the MPC](#sends-to-the-mpc) · [MIDI out: play other tracks with the steps](#midi-out-play-other-tracks-with-the-steps) · [Known limits](#known-limits)
 
@@ -80,6 +80,7 @@ LIVE on TRACKS opens the page. You play the beat on the pads, and Steg writes th
 - **Any pad** plays the chosen drum and sets a step where Steg is at that moment, as hard as you hit it, or at full velocity with FULL VEL. All bars of the drum are filled, one round after the other. Drums that you muted stay silent in the beat, but you hear the pad.
 - **COUNT-IN** (on in a new Steg): Steg counts four beats, the key LIVE shows 4, 3, 2, 1, and only then the beat plays and your hits are written. These clicks also come with METRONOME off. During the count you hear the pads, but nothing is written, except a hit just before the first step: it lands on it. If the MPC is already playing, LIVE begins with the next bar. STOP or another tap on LIVE ends the count. With COUNT-IN off, LIVE begins at once.
 - **PADS:** with ONE TRACK, any pad plays the chosen drum. With 16 TRACKS, each pad plays its own: pad 1 plays drum 1, pad 2 drum 2, and so on. LIVE writes all of them, also several at once, and NOTE REPEAT works for each held pad. The pads then show the drums: white = plays, green = chosen, amber = has a sound or steps.
+- **16 TRACKS with LIVE off:** as long as this page is open, each pad still plays its own drum, to try things out. Nothing is written, and NOTE REPEAT and QUANTIZE wait for LIVE. On all other pages the pads set steps again.
 - **METRONOME** clicks on every beat, higher at the start of a bar. Q-Link 3 is its volume. It goes to Steg's output, so turn it off before you resample.
 - **QUANTIZE** (also Q-Link 2) pulls each hit to the nearest place on the grid. OFF keeps it where you played it, up to 1 % of a step.
 - **NOTE REPEAT** (also Q-Link 1): hold a pad, and the hits go on at this rate until you let go. A short tap gives one hit. The hits are always on their own grid, whatever QUANTIZE says. OFF: one hit for each press.
@@ -88,7 +89,7 @@ LIVE on TRACKS opens the page. You play the beat on the pads, and Steg writes th
 
 A step holds one hit. So Steg writes what lies between two steps as Micro Timing, and what is faster than the steps as Ratchets: 1/32 is 2 ratchets on a step, 1/16 T is 3 ratchets with a Length of 2 steps. Two hits played by hand in the same step also become 2 ratchets, half a step apart. If you need every hit for itself, set the drum's SPEED to 2 x, or to 3/2 x for 1/16 T.
 
-While LIVE is on, LIVE blinks in the heart monitor on TRACKS, and the pads play on all pages except SONG. LIVE plays the steps on TRACKS, not the song. To set single steps with the pads again, switch it off. A project never opens with LIVE on.
+While LIVE is on, LIVE blinks in the heart monitor on TRACKS, and the pads play on all pages except SONG. LIVE plays the steps on TRACKS, not the song. To set single steps with the pads again, switch it off and leave the page, or choose ONE TRACK. A project never opens with LIVE on.
 
 ## Speed and swing
 
@@ -150,6 +151,8 @@ Press the button SONG/GRV below the screen until the page GROOVE shows.
 ## Mixer (MIXER page)
 
 What the sound of the drums goes through before it leaves Steg: the volume of the drum, then PUNCH, then the compressor, then the limiter. At first nothing here changes the sound. The page has four parts. Switch with the keys at the bottom, or press the button MIX/FX again.
+
+**PADS** (at the bottom of all four parts) chooses what the 16 pads do as long as MIX/FX is open. **STEPS:** they set steps, as on the other pages. **MUTE:** each pad mutes its own drum and lets it play again, like Pad Mute on the MPC, also while LIVE is on. Red = muted, yellow = solo, green = plays, white = it is heard right now, nearly dark grey = silent because another drum is solo. SOLO stays on the screen. On all other pages the pads work as always.
 
 **VOLUME** and **PUNCH LEVEL** show the 16 drums with the same controls. The Q-Links turn the volumes on the first and the PUNCH levels on the second.
 
@@ -233,7 +236,7 @@ The Q-Links have two layers. Switch with the key Q-LINKS on TRACKS or the keys o
 - **1 - 16:** Bar, Tune, Probability, Condition, Velocity, Send 1, Send 2, Send 3, Length, Ratchets, Ramp, Start, Micro Timing, Stretch, Volume, Pan.
 - **17 - 32:** Cutoff, Reso, Attack, Decay, Filter Type, Filter Env, Env Decay, Drive, Bits, Sample Rate, End, Reverse, Track Speed, Swing, Volume, Pan.
 
-On MPCs with four Q-Links, the page shows Q-Links 1 to 4 in the top row, 13 to 16 in the bottom row, in the order of the four lights under the Q-Link button. On all others, 1 to 4 are at the bottom.
+On MPCs with four Q-Links, the page shows Q-Links 1 to 4 in the top row, 13 to 16 in the bottom row, in the order of the four lights under the Q-Link button. On all others, 1 to 4 are at the bottom. LAYOUT looks different there, too: each row has four Q-Links at the left and eight parameters at the right, and the MPC's frame shows which four your knobs turn now.
 
 **Your own layout:** tap LAYOUT on the page Q-LINKS, it opens over the page with the 16 Q-Links you were looking at. Turn a Q-Link or tap its place, then tap the parameter it should turn. The next place is chosen by itself. A parameter can be in several places, and FREE leaves one empty. The layout is saved with the project. A new Steg always starts with the factory layout. SAVE AS MY STANDARD keeps yours in a folder `Steg` beside `VST2 Plugins`, and LOAD MY STANDARD brings it into any project, FACTORY LAYOUT is the list above. The last two ask first. Your choice works at once. When you leave LAYOUT, Steg asks the MPC to read the names of the knobs again. If a knob still shows its old name, its value says which parameter it turns. The MPC records automation for the Q-Link, not for the parameter: if you change the layout, recorded automation moves the new parameter.
 
@@ -319,6 +322,7 @@ The MPC tells plugins that it is playing while it is still counting in. Steg wai
 
 - Choose a drum in the list, or load a sample: you hear it once, and the rest gets quieter for a moment, at most 1.5 seconds.
 - SETUP > **PAD SOUND:** each pad you hit also plays the drum, as hard as you hit it and with the locks of the step. The song stays as loud as it is. On in a new Steg; projects keep the setting they were saved with.
+- SETUP > **TRACK SOUND:** a drum that you choose plays once. Switch it off to choose drums silently, for example on stage. The pads and the steps sound as before. It is on in a new Steg and in older projects.
 
 ## Sends to the MPC
 

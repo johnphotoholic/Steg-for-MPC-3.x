@@ -88,7 +88,7 @@ public:
         kAuKnob1, kAuDraw1 = kAuKnob1 + kSteps, kAuText = kAuDraw1 + kSteps, kAuTitle, kAuCount, kAuValue, kAuWhere, kAuWheel, kAuRow1, kAuTap1 = kAuRow1 + kAuRows, kAuState1 = kAuTap1 + kAuRows, kAuOn1 = kAuState1 + kAuRows, kAuName1 = kAuOn1 + kAuRows, kAuWho1 = kAuName1 + kAuRows,
         kAuMini1 = kAuWho1 + kAuRows, kAuCol1 = kAuMini1 + 70, kAuLock1 = kAuCol1 + kAuCols, kAuBand1 = kAuLock1 + kAuBits, kAuPlay1 = kAuBand1 + kAuBits, kAuWash1 = kAuPlay1 + kAuBlocks, kAuTick1 = kAuWash1 + kAuBlocks,
         kAuScope = kAuTick1 + kAuTicks, kAuPrev, kAuNext, kAuZoom, kAuRec, kAuRecLook, kAuCountIn, kAuPass, kAuSmooth, kAuCopy, kAuPaste, kAuLearn, kAuClear, kAuRemove, kAuBig,
-        kAuCat1, kAuCatState1 = kAuCat1 + kAuCats, kAuPick1 = kAuCatState1 + kAuCats, kAuPickState1 = kAuPick1 + kAuPicks, kAuPickText1 = kAuPickState1 + kAuPicks, kAuAddText = kAuPickText1 + kAuPicks, kRecCrop, kRecNorm, kRecAuto, kFadeIn, kFadeOut, kAuAdd, kMxAll, kMxPunch1, kAuTrack1 = kMxPunch1 + kTracks, kAuTrackState1 = kAuTrack1 + kTracks, kAuAll = kAuTrackState1 + kTracks, kAuAllState, kAuSeveral, kAuSeveralState, kNameOpen, kGrTurn, kGrKnob1, kLayOpen = kGrKnob1 + kSteps, kLayText2, kLiveCountIn, kLiveCount, kListTap1, kTrNameOpen = kListTap1 + kTracks, kTrNameText, kGrStyleWheel, kGrStyleRow1, kGrStyleState1 = kGrStyleRow1 + kGrRows, kGrStylePrev = kGrStyleState1 + kGrRows, kGrStyleNext, kGrNew, kGrSaveNew, kBarOver1, kLoopOn = kBarOver1 + kShownBars, kLivePads, kSendText1, kSendText4 = kSendText1 + SendBus::kSends, kAccent, kAccentTap1, kNumParams = kAccentTap1 + kAccents   // Bar Dots: the small pictures in the bar keys, 8 steps of a drum each, a bit for each step
+        kAuCat1, kAuCatState1 = kAuCat1 + kAuCats, kAuPick1 = kAuCatState1 + kAuCats, kAuPickState1 = kAuPick1 + kAuPicks, kAuPickText1 = kAuPickState1 + kAuPicks, kAuAddText = kAuPickText1 + kAuPicks, kRecCrop, kRecNorm, kRecAuto, kFadeIn, kFadeOut, kAuAdd, kMxAll, kMxPunch1, kAuTrack1 = kMxPunch1 + kTracks, kAuTrackState1 = kAuTrack1 + kTracks, kAuAll = kAuTrackState1 + kTracks, kAuAllState, kAuSeveral, kAuSeveralState, kNameOpen, kGrTurn, kGrKnob1, kLayOpen = kGrKnob1 + kSteps, kLayText2, kLiveCountIn, kLiveCount, kListTap1, kTrNameOpen = kListTap1 + kTracks, kTrNameText, kGrStyleWheel, kGrStyleRow1, kGrStyleState1 = kGrStyleRow1 + kGrRows, kGrStylePrev = kGrStyleState1 + kGrRows, kGrStyleNext, kGrNew, kGrSaveNew, kBarOver1, kLoopOn = kBarOver1 + kShownBars, kLivePads, kSendText1, kSendText4 = kSendText1 + SendBus::kSends, kAccent, kAccentTap1, kTrackSound = kAccentTap1 + kAccents, kMxPads, kLvText, kNumParams   // Bar Dots: the small pictures in the bar keys, 8 steps of a drum each, a bit for each step
     };
     // The Q-Links 1 to 16 have the numbers that their parameters had up to 0.6: the MPC keeps the numbers of its knobs with the
     // project, so in an old one the knobs find the layout too. Those parameters took the free places in the row of the slots.
@@ -118,7 +118,7 @@ public:
         i.name = "Steg";
         i.vendor = "yourmind music";
         i.uniqueId = MPC_FOURCC('M', 'g', 'I', 'l');   // == "uid" in plugin.json
-        i.version = 1310;
+        i.version = 1320;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -540,6 +540,9 @@ public:
         numbered("sendtext", "Send Text", SendBus::kSends + 1, text);   // SETUP: each send, and how many Stegs there are
         addParam(hidden(choiceParam("accent", "Accent", {"PINK", "ORANGE", "BLUE", "GREY"}, 0)));
         numbered("accenttap", "Accent Tap", kAccents, button);
+        addParam(hidden(boolParam("tracksound", "Track Sound", true)));   // a track that is chosen plays once
+        addParam(hidden(boolParam("mixpads", "Mix Pads", false)));        // MIX/FX: the pads are steps, or mute their tracks
+        addParam(hidden(text("livetext", "Live Text")));
         std::fill(autoIndex_, autoIndex_ + kNumParams, (int8_t)-1);
         for (int g = 0; g < automation::kGlobals; ++g) autoIndex_[autoGlobals()[g]] = (int8_t)g;
         for (auto& l : lane_a_[0]) l.make(kLenMax * automation::kDots);
@@ -955,7 +958,8 @@ public:
             case kGrAmount: pct(); break;
             case kAuText: autoSeenAt_.store(nowMs()); seenAt_.store(nowMs()); { std::lock_guard<std::mutex> l(btM_); out = autoSays_[index - kAuKnob1]; } if (out.empty()) out = " "; return true;   // asked for only while AUTO is on the screen
             case kAuAddText: autoAddAt_.store(nowMs()); seenAt_.store(nowMs()); { std::lock_guard<std::mutex> l(btM_); out = autoSays_[index - kAuKnob1]; } if (out.empty()) out = " "; return true;   // the same for ADD
-            case kMxText: mxSeenAt_.store(nowMs()); out = " "; return true;   // asked for only while MIXER is on the screen
+            case kLvText: livePage_.asked(nowMs()); out = " "; return true;   // the same for LIVE
+            case kMxText: mxSeenAt_.store(nowMs()); mixPage_.asked(nowMs()); out = " "; return true;   // asked for only while MIXER is on the screen
             case kCoRatio: std::snprintf(b, sizeof b, "%.1f : 1", plain); break;
             case kCoHz: if ((int)std::lround(plain) == 0) std::snprintf(b, sizeof b, "ALL"); else { const float hz = toneHz((int)std::lround(plain)); std::snprintf(b, sizeof b, hz < 1000.0f ? "%.0f Hz" : "%.1f kHz", hz < 1000.0f ? hz : hz * 0.001f); } break;
             case kLightInfo: out = lights_.status(); return true;
@@ -1612,6 +1616,7 @@ private:
         for (int t = 0; t < kTracks; ++t) if (!heard(t)) stopDrum(t);
         viewCount_.fetch_add(1, std::memory_order_relaxed);
     }
+    void flipMute(int t) { mix_[t] = mix_[t] == mMute ? mOn : mMute; viewCount_.fetch_add(1); }   // MIXER: its key MUTE, or its pad
     void stopDrum(int t)   // what still sounds, its ratchets and its MIDI note
     {
         for (int i = 0; i < kTracks * 2; ++i) if (Voice& v = voices_[i]; v.active && v.track == t) fadeOut(v);
@@ -1630,7 +1635,7 @@ private:
         for (int g = 0; g < kGroups; ++g) if (tapped(kGroupTap1 + g)) { shownGroup_ = g + 1; viewCount_.fetch_add(1); }
         for (int t = 0; t < kTracks; ++t)
         {
-            if (tapped(kMxMute1 + t)) { mix_[t] = mix_[t] == mMute ? mOn : mMute; viewCount_.fetch_add(1); }
+            if (tapped(kMxMute1 + t)) flipMute(t);
             if (tapped(kMxSolo1 + t)) { mix_[t] = mix_[t] == mSolo ? mOn : mSolo; viewCount_.fetch_add(1); }
         }
         for (int t = 0; t < kTracks; ++t)
@@ -2098,11 +2103,12 @@ private:
         return 0;
     }
     void centre(Encoder& e, int p) { e.before = e.last; showN(p, 0.5f); e.last = getNormalised(p); }
+    void hearTrack(int t) { if (getBool(kTrackSound)) audition_.fetch_or(1u << t, std::memory_order_relaxed); }   // a track was chosen: it plays once, unless SETUP says no
     void chooseTrack(int t)
     {
         t = mpc::clamp(t, 0, kTracks - 1);
         if (t == track_) return;
-        audition_.fetch_or(1u << t, std::memory_order_relaxed);
+        hearTrack(t);
         select(t, bar_);
     }
     void readSelection()   // the Bar knob, the main encoder and the drum list
@@ -2121,14 +2127,14 @@ private:
         if (const int d = clicks(fileEncoder_, kWheel)) wheel_.fetch_add(d);
         for (int i = 0; i < 4; ++i) if (const int d = clicks(btEncoder_[i], btWheel(i))) btMoves_[i].fetch_add(d);
         if (const int d = clicks(trackEncoder_, kTrackWheel)) chooseTrack(track_ + d);
-        for (int t = 0; t < kTracks; ++t) if (tapped(kTrackTap1 + t)) { audition_.fetch_or(1u << t, std::memory_order_relaxed); chooseTrack(t); }
+        for (int t = 0; t < kTracks; ++t) if (tapped(kTrackTap1 + t)) { hearTrack(t); chooseTrack(t); }
         for (int t = 0; t < kTracks; ++t)
         {
             if (!tapped(kListTap1 + t)) continue;
             const bool twice = t == listTap_ && (double)(clock_ - listTapAt_) < 0.4 * sr_;   // two quick taps on the same drum: its name
             listTap_ = twice ? -1 : t; listTapAt_ = clock_;
             if (twice) { show(kTrNameOpen, 1.0f); continue; }
-            audition_.fetch_or(1u << t, std::memory_order_relaxed); chooseTrack(t);
+            hearTrack(t); chooseTrack(t);
         }
         if (getInt(kTrack) != track_) show(kTrack, (float)track_);   // only shows the choice, the MPC can't set it
         const int b = getInt(kBar) - 1;
@@ -2166,6 +2172,15 @@ private:
         if (getBool(kLearn)) { if (held_ != 0) { held_ = 0; showKnobs(nullptr); } if (ev.isNoteOn()) learn(note); else for (Hand& h : hand_) h.up(note); return; }
         learnAt_ = 0;
         const int s = padOf(note);
+        if (padsMute() && ev.isNoteOn())   // MIX/FX with PADS on MUTE, also while LIVE is on. Letting go is for what was pressed before, on another page
+        {
+            lastNote_ = note; lastChannel_ = ev.channel() & 15; lastPad_ = s;
+            if (s < 0) return;
+            flipMute(s);
+            flash_ = sameName(note);
+            padEvents_.fetch_add(1, std::memory_order_release);
+            return;
+        }
         if (live_ && !songPage() && !getBool(kLenMode) && !getBool(kStepCopy))   // LIVE: any pad plays the chosen drum, or each pad its own
         {
             if (getBool(kLivePads)) { if (ev.isNoteOn()) { lastNote_ = note; lastPad_ = s; } if (s < 0) return; }   // another bank of pads
@@ -2181,6 +2196,7 @@ private:
         flash_ = sameName(note);
         padEvents_.fetch_add(1, std::memory_order_release);
         const uint32_t bit = 1u << s;
+        if (ev.isNoteOn() && padsPlay()) { liveSound(s, getBool(kFullVel) ? 127 : std::max(1, (int)ev.velocity()), nullptr); return; }   // the page LIVE with 16 TRACKS, LIVE off: only to be heard
         if (ev.isNoteOn() && getBool(kLenMode))   // LENGTH was tapped: this pad is the last step
         {
             show(kLenMode, 0.0f);
@@ -2254,7 +2270,8 @@ private:
             if (on) { closeKeypad(); if (getBool(kStepCopy)) show(kStepCopy, 0.0f); if (getBool(kLenMode)) show(kLenMode, 0.0f); note_ = nNone; }
             else liveEvents_ = 0;
         }
-        if (const bool each = getBool(kLivePads); each != liveEach_) { liveEach_ = each; liveLetGo(); takeUntil_ = -1e9; }
+        if (const bool mute = getBool(kMxPads); mute != mixPads_) { mixPads_ = mute; mixPage_.tapAt = nowMs(); }   // a key of that page: so it is on the screen
+        if (const bool each = getBool(kLivePads); each != liveEach_) { livePage_.tapAt = nowMs(); liveEach_ = each; liveLetGo(); takeUntil_ = -1e9; }
         if (track_ != liveTrack_) { liveTrack_ = track_; if (!liveEach_) { hand_[0].from = -1; takeUntil_ = -1e9; } }   // another drum: another take
         if (!getBool(kFollow)) liveFollows_ = false;   // switched off by hand
         if (!live_ || run_ < 0) liveBeat_ = 0;
@@ -3442,7 +3459,7 @@ private:
             }
         for (int t = 0; t < kTracks; ++t) if (tapped(kAuTrack1 + t))
         {
-            if (autoMany_ == kOneTrack) { audition_.fetch_or(1u << t, std::memory_order_relaxed); chooseTrack(t); }
+            if (autoMany_ == kOneTrack) { hearTrack(t); chooseTrack(t); }
             else autoMany_ = autoMany_ ^ 1u << t;
             autoNote_ = aNone;
         }
@@ -4644,7 +4661,7 @@ private:
     static const std::vector<int>& pastKnobs()   // what belongs to the project, but is not in the state
     {
         static const std::vector<int> all = [] {
-            std::vector<int> v{kVolume, kLights, kClassic, kPadSound, kCountIn, kMidiOut, kMidiOnly};
+            std::vector<int> v{kVolume, kLights, kClassic, kPadSound, kTrackSound, kCountIn, kMidiOut, kMidiOnly};
             for (int i = kGrAmount; i < kGrTime1 + kSteps; ++i) v.push_back(i);
             for (int i = kMxVol1; i < kMxMute1; ++i) v.push_back(i);
             for (int i = kPuAttack; i <= kLiCeiling; ++i) if (i != kCoMeter) v.push_back(i);
@@ -6165,8 +6182,23 @@ private:
     // against it. Only a tap on a key that SONG doesn't have does, until SONG is opened anew or one of its own keys is tapped.
     bool songPage() const { const double s = songSeenAt_; return nowMs() - s < 900.0 && !(otherTapAt_ > songTapAt_ && otherTapAt_ > songOpenAt_); }
     void songSeen() { const double now = nowMs(); if (now - songSeenAt_ >= 900.0) songOpenAt_ = now; songSeenAt_ = now; }
+    // The same for LIVE and for the four pages of MIX/FX, each with an empty text of its own. One stray question doesn't make a page: it takes a
+    // second one a moment later, or a tap on one of its keys. Should the MPC ask for both pages, the one that was opened last is there.
+    struct Page
+    {
+        std::atomic<double> seenAt{-1e9}, openAt{-1e9}, tapAt{-1e9}, otherAt{-1e9};
+        void asked(double now) { if (now - seenAt >= 900.0) openAt = now; seenAt = now; }
+        bool there(double now) const { return now - seenAt < 900.0 && (seenAt - openAt >= 150.0 || tapAt > openAt) && !(otherAt > tapAt && otherAt > openAt); }
+        bool before(const Page& x, double now) const { return there(now) && !(x.there(now) && x.openAt > openAt); }
+    };
+    bool padsPlay() const { return getBool(kLivePads) && !live_ && !getBool(kLive) && !getBool(kLenMode) && !getBool(kStepCopy) && !songPage() && livePage_.before(mixPage_, nowMs()); }   // on LIVE while it is off: each pad plays its track
+    bool padsMute() const { return getBool(kMxPads) && !songPage() && mixPage_.before(livePage_, nowMs()); }   // on MIX/FX: each pad mutes its track
     void tapSeen(int i)   // which page a tap belongs to
     {
+        const bool mixer = (i >= kMxMute1 && i < kMxMute1 + kTracks) || (i >= kMxSolo1 && i < kMxSolo1 + kTracks);
+        (mixer ? mixPage_.tapAt : mixPage_.otherAt) = nowMs();
+        if (i == kLiveClear) livePage_.tapAt = nowMs();
+        else if (i != kUndo && i != kRedo && !(i >= kTrackTap1 && i < kTrackTap1 + kTracks)) livePage_.otherAt = nowMs();   // these are on LIVE and on other pages
         if (i >= kNameKey1 && i < kNameKey1 + kNameKeys + 4) return;   // the keyboard lies over several pages
         const bool song = (i >= kPatRow1 && i < kPatRow1 + kSongRows) || (i >= kPartRow1 && i < kPartRow1 + kSongRows) || (i >= kPartLoop1 && i < kPartLoop1 + kSongRows) || (i >= kMuteTap1 && i < kMuteTap1 + kTracks);
         for (int k : {(int)kPatPrev, (int)kPatPrev + 1, (int)kPartPrev, (int)kPartPrev + 1, (int)kPatAdd, (int)kPatEdit, (int)kPatUpdate, (int)kPatDelete, (int)kBarsLess, (int)kBarsMore, (int)kPartSwingLess, (int)kPartSwingMore, (int)kPartUp, (int)kPartDown, (int)kPartRemove})
@@ -6200,7 +6232,8 @@ private:
             if (c != litSeen_[k]) { litDense_[k] = t - litAt_[k] < 200.0 || c - litSeen_[k] > 1; litSeen_[k] = c; litAt_[k] = t; }
         }
     }
-    bool padsAreDrums() const { return getBool(kLive) && getBool(kLivePads) && !getBool(kLenMode) && !getBool(kStepCopy); }   // LIVE with a drum on each pad
+    bool padsAreDrums() const { return padsPlay() || liveDrums(); }
+    bool liveDrums() const { return getBool(kLive) && getBool(kLivePads) && !getBool(kLenMode) && !getBool(kStepCopy); }   // LIVE with a drum on each pad
     void showHits(double t)
     {
         const int sel = partSel_, n = partCount_;
@@ -6265,7 +6298,7 @@ private:
             if (recPage && t - lastRec >= 40.0) { lastRec = t; showRecord(); }
             if (t - mxSeenAt_ < 1200.0 && t - lastMx >= 50.0) { lastMx = t; showMixer(); }
             if (t - lastRecText >= (recPage ? 100.0 : 400.0)) { lastRecText = t; bump(kRecText); for (int p : {(int)kNameText, (int)kPatNameText, (int)kBtNameText, (int)kGrNameText, (int)kTrNameText}) bump(p); }
-            if (t - lastBt >= 400.0) { lastBt = t; for (int p : {(int)kBtText, (int)kGrText, (int)kMxText, (int)kAuText, (int)kAuAddText}) bump(p); }
+            if (t - lastBt >= 400.0) { lastBt = t; for (int p : {(int)kBtText, (int)kGrText, (int)kMxText, (int)kLvText, (int)kAuText, (int)kAuAddText}) bump(p); }
             if (const uint32_t c = songCount_, where = (uint32_t)(playPart_ * 1000 + playPartBar_); c != lastSong || where != lastWhere)
             {
                 if (c != lastSong) for (int i = 0; i < kSongRows; ++i) { bump(kPatText1 + i); bump(kPatInfo1 + i); bump(kPartText1 + i); bump(kPartInfo1 + i); }
@@ -6317,7 +6350,8 @@ private:
             if ((getBool(kLive) || autoRec_ != 0) && beat_.load()) hearBeat(nullptr, 0);   // LIVE and a recording on AUTO take over from a beat that is tried out
             showIfNew(kLiveCount, (float)liveShow_.load());
             { const int b = liveBeat_; showIfNew(kLiveLight, !getBool(kLive) ? 0.0f : b % 2 == 0 ? 2.0f : 1.0f); }   // LIVE blinks like SONG
-            if (songPage() || padsAreDrums()) seeHits(t);
+            const bool mutes = padsMute();
+            if (songPage() || mutes || padsAreDrums()) seeHits(t);
             if (songPage()) showHits(t);
             showIfNew(kSongLight, playPart_ < 0 ? 0.0f : songBeat_ == 0 ? 2.0f : 1.0f);   // SONG blinks at half the tempo: a beat bright, a beat dim
             showIfNew(kBeat, there && t - beatAt < 1000.0 && picture < kBeatFrames ? (float)picture : 0.0f);
@@ -6342,7 +6376,7 @@ private:
             }
             uint32_t colours[kSteps];
             for (int s = 0; s < kSteps; ++s) colours[s] = colourOf(s, held);
-            lights_.paint(colours, getInt(kLights), t - seenAt_ < 1200.0 || songPage() || layoutPage(), held != 0, t);
+            lights_.paint(colours, getInt(kLights), t - seenAt_ < 1200.0 || songPage() || layoutPage() || mutes, held != 0, t);
             for (int i = 0; i < 4; ++i)   // 10 ms, with a quick look at the pads in between
             {
                 std::this_thread::sleep_for(std::chrono::microseconds(2500));
@@ -6416,6 +6450,13 @@ private:
     uint32_t colourOf(int s, uint32_t held)
     {
         if (songPage()) return 0;   // nothing of TRACKS is seen on SONG
+        if (padsMute())
+        {
+            if (mix_[s] == mMute) return PadLights::rgb(90, 0, 0);                     // muted: red, as its key
+            if (mix_[s] != mSolo && !heard(s)) return PadLights::rgb(6, 6, 6);         // silent, because others are solo
+            if (nowMs() - litAt_[s] < 110.0) return PadLights::rgb(110, 110, 110);     // it plays: white
+            return mix_[s] == mSolo ? PadLights::rgb(80, 60, 0) : seen_[s].load() || (usedMask_ >> s & 1) ? PadLights::rgb(0, 60, 20) : PadLights::rgb(0, 6, 2);
+        }
         if (padsAreDrums())
         {
             if (nowMs() - litAt_[s] < 110.0) return PadLights::rgb(110, 110, 110);     // it plays: white
@@ -6515,7 +6556,7 @@ private:
     long long stopAt_ = -1;
     double liveWait_ = 0.0;                             // COUNT-IN: beats to go, more than 0 until LIVE begins
     std::atomic<int> liveShow_{0};                      // the beat that the key LIVE shows while it counts
-    bool live_ = false, liveFollows_ = false, wasMpc_ = false, liveEach_ = false;
+    bool live_ = false, liveFollows_ = false, wasMpc_ = false, liveEach_ = false, mixPads_ = false;
     Hand hand_[kTracks];
     double clickPhase_ = 0.0, clickStep_ = 0.0;
     float clickEnv_ = 0.0f;
@@ -6721,6 +6762,7 @@ private:
     int puLeft_[2] = {};
     std::atomic<float> mxPeak_[kTracks] = {}, coCut_{0.0f}, liCut_{0.0f};
     std::atomic<double> mxSeenAt_{-1e9};
+    Page livePage_, mixPage_;
     float mxShown_[kTracks] = {};                       // worker
     Undo undo_;                                         // with sourceM_
     std::thread worker_, loader_;

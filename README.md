@@ -11,14 +11,14 @@
 > [!WARNING]
 > **Coming from 1.2.5 or older?** Finish and save your old projects first, and start a new project for 1.3. [How to update](#update-from-an-older-version) Projects from 1.3 keep working.
 
-**Contents:** [Install](#install) · [Update](#update-from-an-older-version) · [The first beat](#the-first-beat) · [What Steg can do](#the-heart-of-it-parameter-locks) · [New in 1.3.1](#new-in-131) · [Which MPCs](#which-mpcs) · [Sends](#sends) · [Record](#record) · [MIDI out](#midi-out) · [The pages](#the-pages) · [If something does not work](#if-something-does-not-work) · [Manual](docs/MANUAL.md)
+**Contents:** [Install](#install) · [Update](#update-from-an-older-version) · [The first beat](#the-first-beat) · [What Steg can do](#the-heart-of-it-parameter-locks) · [New in 1.3](#new-in-13) · [Which MPCs](#which-mpcs) · [Sends](#sends) · [Record](#record) · [MIDI out](#midi-out) · [The pages](#the-pages) · [If something does not work](#if-something-does-not-work) · [Manual](docs/MANUAL.md)
 
 ## Install
 
 You need a standalone MPC with MPC OS 3.10.1 or later. Save your open project before you begin.
 
 1. **Allow plugins.** On the MPC, open **Preferences > Enhancements (Beta)**. Switch on **Enable Enhancements** and **External Plugin Support**.
-2. **Download** `Steg-and-Steg-Send-1.3.1.zip` from the [releases](../../releases) and unpack it on your computer.
+2. **Download** `Steg-and-Steg-Send-1.3.2.zip` from the [releases](../../releases) and unpack it on your computer.
 3. **Make the folder.** At the top of your MPC's drive, a USB drive or an SD card, you need a folder with exactly the name `VST2 Plugins`. Make it if it is not there.
 4. **Copy both folders into it**, whole and without renaming them. It must look like this:
 
@@ -84,15 +84,15 @@ Tap REC and turn: Steg counts in, plays the length once and stops by itself, so 
 
 ## Play it in, and mix it
 
-**LIVE:** switch it on, and any pad plays the chosen drum, or each pad its own one. Steg writes the steps while it runs, with a metronome, quantize or your own timing, and note repeat while you hold a pad.
+**LIVE:** switch it on, and any pad plays the chosen drum, or each pad its own one. Steg writes the steps while it runs, with a metronome, quantize or your own timing, and note repeat while you hold a pad. With LIVE off, the pads can still play the 16 tracks, without writing anything.
 
 ![The LIVE page: the drums, a pad for each track, the running bar, QUANTIZE and NOTE REPEAT](docs/screenshots/live.png)
 
-**A mixer for your drums, right inside Steg:** 16 faders with mute and solo, then PUNCH, then a compressor, which can duck to the kick, and a limiter. And **undo** for nearly everything.
+**A mixer for your drums, right inside Steg:** 16 faders with mute and solo, also with the pads as mutes, then PUNCH, then a compressor, which can duck to the kick, and a limiter. And **undo** for nearly everything.
 
 **PUNCH is Steg's own drum effect.** It shapes the attack and the sustain, puts a deep tone under the kick and noise on the snares, and adds shift, a small room, compression and saturation. Each track gets as much of it as you like, and **PUNCH ALL** moves all 16 levels together. That can be automated, too.
 
-![The MIXER page](docs/screenshots/mixer.png)
+![The MIXER page, with the pads as track mutes](docs/screenshots/mixer.png)
 
 ## Record and shape your sounds
 
@@ -110,16 +110,29 @@ Tap REC and turn: Steg counts in, plays the length once and stops by itself, so 
 
 ![The GROOVE page: a depth for each drum, and an editor for velocity and timing](docs/screenshots/groove.png)
 
-## New in 1.3.1
+## New in 1.3
+
+Everything that is new since 1.2.5, the latest version first.
+
+### 1.3.2
+
+- **The pads as track mutes:** on MIX/FX, the new key PADS switches the pads from STEPS to MUTE. Pad 1 mutes track 1 and so on, and the lights show what is muted
+- **LIVE with 16 TRACKS:** each pad plays its own track on this page, also while LIVE is off. So you can try things out without writing steps
+- **TRACK SOUND** on SETUP: switch it off, and you choose tracks silently, for example on stage
+- **LAYOUT on MPCs with four Q-Links** is arranged anew, so that the MPC's orange frame no longer crosses its keys. This is not confirmed on such an MPC yet
+
+### 1.3.1
 
 - **Loop the bars you work on:** tap a bar on TRACKS twice, quickly, and only this bar plays. Add others, for example 2, 3 and 5. Your pattern and the song stay whole
 - **LIVE, a track on each pad:** play all 16 tracks at once, like a drum kit, or only the chosen one as before. Steg writes both
-- **Your colour:** what plays is pink now. Or choose orange, blue or grey on SETUP
+- **Your colour:** what plays is pink now, and so is what asks SURE?. Or choose orange, blue or grey on SETUP, for all your projects
+- **Steps with a lock are violet**, on the pads and on AUTO
 - **A frame around the bar you see** while it plays
-- **BEATS and GROOVE** have lists that look like a display, and **SETUP** is tidier
+- **BEATS and GROOVE** have lists that look like a display, with the chosen row always in green
+- **SETUP** is tidier: the three sends are below each other, and RESET asks SURE? like all other keys
 - **The Q-Link for the bars** no longer jumps when you turn it back
 
-## New in 1.3
+### 1.3.0
 
 - **Six buttons below the screen instead of eight:** all of them are always there, so the main page TRACKS is one press away from anywhere
 - **Fewer pages to step through:** the keyboard for names and LAYOUT open over the page, and GROOVE is one page
@@ -183,7 +196,7 @@ The rest is in the [list of changes](CHANGELOG.md).
 
 **Mix**
 
-- **16 faders** with MUTE and SOLO
+- **16 faders** with MUTE and SOLO. The pads can mute the tracks, too
 - **PUNCH**, Steg's own drum effect, with a level for each drum: attack, sustain, boom, noise, shift, room, compression, saturation. **PUNCH ALL** moves all 16 levels together
 - **A compressor** that can listen to one drum (sidechain) or one frequency, and **a limiter**. Lights show if they are on
 
@@ -191,6 +204,7 @@ The rest is in the [list of changes](CHANGELOG.md).
 
 - **Undo and redo** for nearly everything, up to 64 steps
 - **Two layers of 16 Q-Links**, and you choose what each one turns
+- **Silent when you want it:** hear the pads and the tracks you choose, or not
 - **Pads that light up** with your steps. Steg finds out by itself which MPC it runs on
 - **MIDI out**, so that the steps play other tracks or your gear
 - **Steg Send**, a small effect that brings Steg's three sends to the MPC's reverbs and delays, and the MPC's inputs to Steg
@@ -238,8 +252,8 @@ There are six buttons below the screen. TRACKS is the main page and always one p
 - **SONG/GRV**: **SONG** has your patterns on the left and the song on the right. The arrows on a part repeat it. **BEATS** has ready-made drum beats, and your own. On **GROOVE** you choose a groove, change it, and set how much each drum gets.
 - **SOUND/REC**: **SOUNDS** shows all your expansions with their pictures, and kits and samples from your drives. Then come **RECORD** and **M GROUPS**.
 - **LFO/AUTO**: 8 **LFOs** and the list of what they move, and **AUTO**: curves that move knobs over the pattern or the song.
-- **MIX/FX**: the final volume of each drum, the drum effect **PUNCH**, the compressor and the limiter.
-- **QL/SETUP**: **Q-LINKS**, two layers of 16 knobs, and the key **LAYOUT** to choose what each one turns. **SETUP** has MIDI out, count-in, pad sound, pad lights, the volume, the three sends and the colour of Steg. Its key **RESET** puts all of Steg back to new (tap it, then tap SURE?).
+- **MIX/FX**: the final volume of each drum, the drum effect **PUNCH**, the compressor and the limiter. With its key PADS, the pads mute the tracks.
+- **QL/SETUP**: **Q-LINKS**, two layers of 16 knobs, and the key **LAYOUT** to choose what each one turns. **SETUP** has MIDI out, count-in, pad and track sound, pad lights, the volume, the three sends and the colour of Steg. Its key **RESET** puts all of Steg back to new (tap it, then tap SURE?).
 
 What belongs to a pattern, and what to the whole project? The [manual](docs/MANUAL.md#what-is-saved-where-pattern-song-project) has a table.
 

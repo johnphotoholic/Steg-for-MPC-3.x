@@ -1,5 +1,14 @@
 # Changes
 
+## 1.3.2 (January 2027)
+
+Projects from 1.3 keep working. All pages and Q-Links are where they were.
+
+- **LIVE with 16 TRACKS:** each pad now plays its own track on this page with LIVE off, too (#8). It only plays then and writes nothing. Before, the pads set steps in the chosen track. ONE TRACK and all other pages are as before.
+- **MIX/FX:** the new key PADS chooses what the pads do on these four pages: STEPS, as before, or MUTE, each pad mutes its own track (#10). The pads show it: red = muted, yellow = solo, green = plays.
+- **SETUP:** the new key TRACK SOUND. Switch it off to choose tracks silently (#9). It is on, as before.
+- **MPCs with four Q-Links:** LAYOUT is arranged anew, so that the MPC's orange frame no longer crosses its keys (#4). Each row has four Q-Links at the left and eight parameters at the right, and the frame shows which four the knobs turn. This is not confirmed on such an MPC yet. The change of 1.3.1 did not help. On MPCs with 16 Q-Links, LAYOUT stays as it was.
+
 ## 1.3.1 (January 2027)
 
 Projects from 1.3 keep working. All pages and Q-Links are where they were.

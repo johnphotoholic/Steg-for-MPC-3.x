@@ -137,8 +137,9 @@ t = tabs["LIVE"]
 t += [label(P["kInfo"], 482, 4, 770, 40, 28), label(P["kHereText"], 752, 4, 500, 40, 24, "ffa0a0a6", "right")]
 for i in range(16):
     t += [label(P["kName1"] + i, 72, 8 + 38 * i, 306, 35, 24), label(P["kLenOf1"] + i, 314, 8 + 38 * i, 120, 35, 24, "ffffffff", "right")]
+t.append(label(P["kLvText"], 1268, 600, 8, 8, 8, GREY))   # empty, as on MIXER: so Steg knows that LIVE is on the screen
 t += [label(0, 468, 214, 500, 34, 24, GREY, text="QUANTIZE  (Q-Link 2)"), label(0, 468, 306, 500, 34, 24, GREY, text="NOTE REPEAT  (Q-Link 1)")]
-for i, line in enumerate(("Choose a track on the left, then tap LIVE. Steg counts in and runs, even without PLAY.", "PADS, ONE TRACK: any pad plays the chosen track. 16 TRACKS: pad 1 plays track 1 and so on.",
+for i, line in enumerate(("Choose a track on the left, then tap LIVE. Steg counts in and runs, even without PLAY.", "PADS, ONE TRACK: any pad plays the chosen track. 16 TRACKS: pad 1 plays track 1, also with LIVE off.",
                           "Each hit sets a step where Steg is now. QUANTIZE pulls it to the grid, OFF keeps your timing.", "NOTE REPEAT: hold a pad, and the hits go on at this rate. Q-Link 3: metronome volume.")):
     t.append(label(0, 484, 408 + 26 * i, 768, 28, 23, "ffd0d0d4", text=line))
 t.append(focus_list("liveList", P["kTrackWheel"], 10, 4, 438, 613, [("Tap%d" % (i + 1), 1, 1, 3 + 38 * i, 38) for i in range(16)], [("Enter Pressed", "Toggle Switch", "Press")],
@@ -389,9 +390,10 @@ t += [touch(P["kAuCat1"] + i, 8 + 212 * i, 62, 204, 62) for i in range(6)] + [to
 # MIXER: VOLUME and PUNCH LEVEL show the same 16 channels, PUNCH and COMP the two effects
 def mixkeys(level=False):   # level: with PUNCH ALL
     out, x = [], 16
-    for page, w in zip(("MIXER", "MIXER 2", "PUNCH", "COMP"), (150, 200, 215, 200)):
+    for page, w in zip(("MIXER", "MIXER 2", "PUNCH", "COMP"), (130, 160, 170, 160)):
         out.append(goto(page, x, 540, w, 72))
         x += w + 8
+    out.append(touch(P["kMxPads"], x, 540, 136, 72))
     out.append(label(P["kMxText"], 1244, 600, 8, 8, 8, GREY))   # empty. The MPC asks for it, so Steg knows that the page is on the screen
     return out + [pull("mxAll", P["kMxAll"], 812, 540, 210, 72)] if level else out
 pulled("mxFader", "mx_fader.png", 44, 212, "Vertical", frames=77)
@@ -440,7 +442,7 @@ made_here = list(t)
 fields = ((15, 8, "PLAYING", "kInfo", ("Restart: all tracks go back to step 1", "after this many bars.")),
           (435, 8, "SENDS", "kSendText4", ("In a Return of the mixer, add the effect", "Steg Send, one for each send you use.")),
           (855, 8, "PADS", "kLightInfo", ("Wrong steps? Tap LEARN PADS, then hit", "pads 1 to 16. The lights work while Steg", "is on the screen.")),
-          (15, 318, "COUNT-IN, PAD SOUND", None, ("Set it like your MPC: when you record,", "Steg waits until the count-in is over.", "PAD SOUND: hear each step that you set.")),
+          (15, 318, "COUNT-IN, SOUND", None, ("Count-In: set it like your MPC.", "PAD SOUND: hear each step that you set.", "TRACK SOUND: hear the track you choose.")),
           (435, 318, "MIDI OUT", "kMidiInfo", ("On the other track, set the MIDI input to", "Steg MIDI Out and choose its channel.", "Wrong pads with CH 10? CLASSIC PADS.")),
           (855, 318, "COLOUR, RESET", None, ("The colour of what plays or asks, for all", "projects. RESET makes all of Steg new.")))
 for x, y, title, live, lines in fields:
@@ -455,7 +457,7 @@ for name, x, y in (("Count-In", 20, 380), ("Pad Lights", 860, 70), ("MIDI Out", 
     was = [[int(v) for v in c["bounds"]["bounds"].split()] for c in own]
     for c, (cx, cy, cw, ch) in zip(own, was):   # a switch and the keys lying on it move together
         c["bounds"]["bounds"] = "%d %d %d %d" % (cx + x - was[0][0], cy + y - was[0][1], cw, ch)
-t += [touch(P[k], x, y, 112, 64) for k, x, y in (("kLearn", 1139, 110), ("kPadSound", 299, 420), ("kMidiOnly", 719, 376), ("kClassic", 719, 446))]
+t += [touch(P[k], x, y, 112, 64) for k, x, y in (("kLearn", 1139, 110), ("kPadSound", 299, 376), ("kTrackSound", 299, 446), ("kMidiOnly", 719, 376), ("kClassic", 719, 446))]
 t += [touch(P["kAccentTap1"] + i, 875 + 94 * i, 376, 88, 60) for i in range(4)] + [touch(P["kReset"], 875, 446, 370, 60)]
 for i in range(3):
     t += [label(0, 455, 64 + 44 * i, 110, 40, 25, "ff9a9a9e", text="Send %d" % (i + 1)), label(P["kSendText1"] + i, 565, 64 + 44 * i, 260, 40, 25)]
@@ -521,7 +523,7 @@ for page in pages:
 # Every key that does something at once looks pushed in for a moment after a tap: see tapped() in the source. A darker cap in the shadow
 # of its frame, and a green line around it. Switches that stay on are left out, their light shows the tap.
 ACCENTS = 4   # as PALETTE in make_ui.py
-SWITCHES = {P["kAccentTap1"] + i for i in range(ACCENTS)} | {P[k] for k in ("kClassic", "kFollow", "kFullVel", "kLearn", "kLenMode", "kKeypad", "kMidiOnly", "kOwnLen", "kPadSound", "kSongOn", "kStepCopy", "kCoOn", "kLiOn", "kLive", "kLiveClick", "kLiveCountIn", "kLivePads", "kAuZoom", "kAuCountIn", "kAuPass", "kAuLearn", "kAuAdd", "kRecAuto")} | {P["kStep1"] + i for i in range(16)} | {P["kMxComp1"] + i for i in range(16)}
+SWITCHES = {P["kAccentTap1"] + i for i in range(ACCENTS)} | {P[k] for k in ("kClassic", "kFollow", "kFullVel", "kLearn", "kLenMode", "kKeypad", "kMidiOnly", "kOwnLen", "kPadSound", "kTrackSound", "kMxPads", "kSongOn", "kStepCopy", "kCoOn", "kLiOn", "kLive", "kLiveClick", "kLiveCountIn", "kLivePads", "kAuZoom", "kAuCountIn", "kAuPass", "kAuLearn", "kAuAdd", "kRecAuto")} | {P["kStep1"] + i for i in range(16)} | {P["kMxComp1"] + i for i in range(16)}
 ART = {p["name"]: p.get("art", []) for p in json.load(open(os.path.join(HERE, "ui.json"), encoding="utf-8"))["pages"]}
 def pushed(size, box):
     name, k = "push_%dx%d_%d_%d_%d_%d.png" % (size + box), 4
@@ -644,21 +646,50 @@ for page, found in knobs:
     for c in found:
         x, y, w, h = map(int, c["bounds"]["bounds"].split())
         c["bounds"]["bounds"] = "%d %d %d %d" % (x, 75 + 492 - y, w, h)
-# On a Live, the orange frame of the turned Q-Links stayed over LAYOUT: there, the small part "no frame" is not enough, while an XL shows
-# no frame (GitHub, 1 Jan 2027). So here the whole layer lies in one part as large as the page, which hides the frame.
+# On a Live, the orange frame around the four turned Q-Links stays over LAYOUT, whatever hideQLinkBounds says: tried in a small part (1.3) and
+# in one as large as the page (1.3.1, GitHub #4). So here LAYOUT is arranged for the frame: a row for each bank, at the left its four places, at
+# the right eight parameters. The frame lies in the gaps, and shows the places that the knobs turn now.
+ROWS = [62 + 139 * i for i in range(4)]
+pick_at = {(a["x"], a["y"]): (645 + 155 * (i % 4), ROWS[i // 8] + 3 + 62 * (i % 8 // 4)) for i, a in enumerate(a for a in picks if a["image"].startswith("pick"))}
+def moved(x, y, w, h, image, kind):   # a part of LAYOUT: its new place
+    if (x, y) in pick_at:
+        return pick_at[x, y] + (w, h), image
+    if y >= 558:   # the three keys at the bottom
+        return (327 + 156 * ((x - 17) // 418), 6 if kind != "Button" else 2, 150, 54 if kind != "Button" else 62), image.replace("laysave", "laysave_s").replace("layload", "layload_s").replace("layfactory", "layfactory_s")
+    if 74 <= y < 256:   # the 16 places
+        col, row = (x - 17) // 157, (y - 74) // 90
+        n = row * 8 + col
+        return (21 + 154 * (n % 4) + x - 17 - 157 * col, ROWS[n // 4] + 21 + y - 74 - 90 * row, w, h), image
+    return (x, y, w, h), image
+done = 0
 for page in pages:
     top = page["componentDefinition"]["componentsData"]
-    hide = [c for c in top if c["componentData"]["type"] == "noFrame"]
-    if not hide or not page["qlinkBoundsData"]:
+    words = [c for c in top if c["componentData"]["name"] in ("text %d" % P["kLayText"], "text %d" % P["kLayText2"])]
+    if not words:
         continue
-    on = hide[0]["bounds"]["additionalInvalidatingHandles"][0]
-    layer = [c for c in top if on in c["bounds"].get("additionalInvalidatingHandles", []) and c not in hide]
-    for c in layer:
-        c["bounds"]["additionalInvalidatingHandles"].remove(on)
-    key = "layer of " + page["tabName"]
-    parts.append({"key": key, "value": dict(copy(next(d["value"] for d in parts if d["key"] == "noFrame")), ignoreMousePresses=False, componentsData=layer)})
-    whole = copy(hide[0])
-    whole["componentData"].update(name=key, type=key)
-    whole["bounds"]["bounds"] = "0 0 1280 628"
-    top[:] = [c for c in top if c not in layer and c not in hide] + [whole]
+    on = words[0]["bounds"]["additionalInvalidatingHandles"][0]
+    assert on == "IndexedEnabling/1/2/Parameter %d" % P["kLayOpen"]
+    for c in [c for c in top if on in c["bounds"].get("additionalInvalidatingHandles", [])]:
+        data, kind = c["componentData"]["data"], c["componentData"]["type"]
+        x, y, w, h = map(int, c["bounds"]["bounds"].split())
+        if kind == "noFrame":
+            top.remove(c)
+        elif w == 1280:
+            continue
+        elif c in words:
+            c["bounds"]["bounds"] = "23 14 300 38"
+            data["textStyle"]["font"]["height"] = 22.0
+        elif data.get("text", "").startswith("Turn a Q-Link"):
+            c["bounds"]["bounds"] = "23 606 1230 22"
+            data["textStyle"]["font"]["height"] = 18.0
+            data["text"] = "Turn a Q-Link or tap its place at the left. Then tap the parameter it should turn."
+        else:
+            field = next((f for f in ("image", "filmStrip") if data.get(f)), None)
+            to, image = moved(x, y, w, h, data[field] if field else "", kind)
+            c["bounds"]["bounds"] = "%d %d %d %d" % to
+            if field and image != data[field]:
+                data[field] = image
+                shutil.copy(os.path.join(HERE, "assets", image), OUT)
+            done += 1
+assert done >= 2 * (16 * 4 + 31 * 2 + 6 + 6)
 json.dump(tui, open(os.path.join(OUT, "TUI - 1by4.json"), "w"), indent=1)

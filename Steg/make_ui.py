@@ -385,7 +385,7 @@ shown("length.png", 90, 72, "LENGTH", True)   # lit: the next pad is the last st
 shown("speed.png", 93, 68, "SPEED")
 shown("swing.png", 93, 68, "SWING")
 shown("bars.png", 166, 72, "BARS")
-for name, text in (("midionly", "MIDI\nONLY"), ("classic", "CLASSIC\nPADS"), ("learn", "LEARN\nPADS"), ("padsound", "PAD\nSOUND")):
+for name, text in (("midionly", "MIDI\nONLY"), ("classic", "CLASSIC\nPADS"), ("learn", "LEARN\nPADS"), ("padsound", "PAD\nSOUND"), ("tracksound", "TRACK\nSOUND")):
     strip(name + ".png", [key(112, 64, text, 18), key(112, 64, text, 18, ink=ON + (255,), lit=True)])
 RED_INK = (255, 84, 70, 255)
 RED_CAP, GREEN = dict(cap=(176, 34, 34), ink=(255, 255, 255, 255)), dict(cap=LIT, ink=(255, 255, 255, 255), frame=(84, 232, 172))
@@ -711,6 +711,10 @@ layout.append({"image": "laysave.png", "x": 17, "y": 558, "w": 410, "h": 62})
 for i, (name, text) in enumerate((("layload", "LOAD MY STANDARD"), ("layfactory", "FACTORY LAYOUT"))):
     strip(name + ".png", [key(410, 62, "SURE?", 24, **PINK_CAP) if k == i + 4 else key(410, 62, text, 24) for k in range(6)])
     layout.append({"image": name + ".png", "param": "Ask", "frames": 6, "x": 435 + 418 * i, "y": 558, "w": 410, "h": 62})
+# the same three small, for MPCs with four Q-Links: see the end of make_skin.py
+button("laysave_s.png", 150, 54, "SAVE AS MY\nSTANDARD", 17)
+for i, (name, text) in enumerate((("layload_s", "LOAD MY\nSTANDARD"), ("layfactory_s", "FACTORY\nLAYOUT"))):
+    strip(name + ".png", [key(150, 54, "SURE?", 20, **PINK_CAP) if k == i + 4 else key(150, 54, text, 17) for k in range(6)])
 
 strip("reset.png", [key(370, 60, "SURE?", 24, **PINK_CAP) if k == 4 else key(370, 60, "RESET", 22, ink=PINK_LINE + (255,), frame=tuple(v * 5 // 8 for v in PINK)) for k in range(5)])   # the second tap resets
 for i, (name, cap, line, _) in enumerate(PALETTE):   # the accents to choose from; the chosen one has a white frame
@@ -1047,7 +1051,8 @@ for i in range(16):
                  {"image": "mx_mute.png", "param": "Mix Of %d" % (i + 1), "frames": 3, "x": x + 4, "y": 420, "w": 66, "h": 46},
                  {"image": "mx_solo.png", "param": "Mix Of %d" % (i + 1), "frames": 3, "x": x + 4, "y": 470, "w": 66, "h": 46}]
 turns = []   # the four pages of the button
-MIXKEYS = (("VOLUME", 150), ("PUNCH LEVEL", 200), ("PUNCH CONFIG", 215), ("COMP / LIMIT", 200))
+MIXKEYS = (("VOLUME", 130), ("PUNCH LEVEL", 160), ("PUNCH CONFIG", 170), ("COMP / LIMIT", 160))
+strip("mx_pads.png", [key(136, 72, "PADS\nSTEPS", 20), key(136, 72, "PADS\nMUTE", 20, ink=ON + (255,), lit=True)])   # what the pads do on these four pages
 im = Image.new("RGBA", (230 * 2, 72 * 2), CLEAR)   # a display, not a key: is the compressor on, is the limiter on. Its frame is that of PUNCH ALL
 ImageDraw.Draw(im).rounded_rectangle((0, 0, 459, 143), 14, fill=(12, 13, 15, 255), outline=(74, 75, 80, 255), width=2)
 strip("mx_state.png", [im.resize((230, 72), Image.LANCZOS)])
@@ -1069,9 +1074,10 @@ def mixkeys(on):
     out, x = [], 16
     for i, (text, w) in enumerate(MIXKEYS):
         name = "mx_page%d%s.png" % (i, "_on" if i == on else "")
-        strip(name, [key(w, 72, text, 23, ink=ON + (255,) if i == on else INK, lit=i == on)])
+        strip(name, [key(w, 72, text, 21, ink=ON + (255,) if i == on else INK, lit=i == on)])
         out.append({"image": name, "x": x, "y": 540, "w": w, "h": 72})
         x += w + 8
+    out.append({"image": "mx_pads.png", "param": "Mix Pads", "frames": 2, "x": x, "y": 540, "w": 136, "h": 72})
     out += [{"image": "mx_state.png", "x": 1030, "y": 540, "w": 230, "h": 72}, {"image": "mx_state_comp.png", "param": "Comp", "frames": 2, "x": 1038, "y": 546, "w": 214, "h": 30},
             {"image": "mx_state_limit.png", "param": "Limiter", "frames": 2, "x": 1038, "y": 576, "w": 214, "h": 30}]
     return out
@@ -1140,7 +1146,7 @@ ui = {"kit": {"accent": "ff3fcf98"}, "qlinkGroups": "rows", "pages": [
     # make_skin.py moves these controls into the four fields of the page
     {"name": "SETUP", "background": "panel_setup.png", "controls": knobs(("Master", K), ("Restart", K), ("Count-In", W), NONE, NONE, ("Pad Lights", W), NONE, ("MIDI Out", W)),
      "art": [*({"image": name + ".png", "param": param, "frames": 2, "x": x, "y": y, "w": 112, "h": 64} for name, param, x, y in
-               (("learn", "Learn Pads", 1139, 110), ("padsound", "Pad Sound", 299, 420), ("midionly", "MIDI Only", 719, 376), ("classic", "Classic Pads", 719, 446))),
+               (("learn", "Learn Pads", 1139, 110), ("padsound", "Pad Sound", 299, 376), ("tracksound", "Track Sound", 299, 446), ("midionly", "MIDI Only", 719, 376), ("classic", "Classic Pads", 719, 446))),
              *({"image": "accent%d.png" % (i + 1), "param": "Accent", "frames": len(PALETTE), "x": 875 + 94 * i, "y": 376, "w": 88, "h": 60} for i in range(len(PALETTE))),
              {"image": "reset.png", "param": "Sure", "frames": 5, "x": 875, "y": 446, "w": 370, "h": 60}]},
     {"name": "GROOVE", "background": "panel_groove.png", "controls": [], "art": grooves},
